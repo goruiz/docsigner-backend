@@ -1,3 +1,4 @@
+using DocSigner.Features.Autenticacion;
 using DocSigner.Features.FirmaMasiva;
 using DocSigner.Features.Firmas;
 using DocSigner.Features.Gestion;
@@ -9,16 +10,18 @@ namespace DocSigner.Core.Hosting;
 public static class EndpointsExtension
 {
     /// <summary>
-    /// Mapea todos los módulos bajo el grupo raíz <c>/api</c>. El grupo raíz es el punto único donde añadir
-    /// autenticación/autorización cuando se habilite (<c>api.RequireAuthorization()</c> se hereda a todas las rutas).
+    /// Mapea todos los módulos. Todo <c>/api</c> exige un administrador; solo quedan abiertos los puntos de entrada
+    /// marcados con <c>AllowAnonymous()</c> (firma pública e integraciones).
     /// </summary>
     public static WebApplication MapDocSigner(this WebApplication app)
     {
-        var api = app.MapGroup("/api");
+        var api = app.MapGroup("/api").RequireAuthorization(Sesion.PoliticaAdministrador);
 
         api.MapFirmas();
         api.MapFirmaMasiva();
         api.MapVarios();
+
+        app.MapAutenticacion();
 
         // Fachada de compatibilidad con el frontend: se consume en /Gestion (sin el prefijo /api).
         app.MapGestion();

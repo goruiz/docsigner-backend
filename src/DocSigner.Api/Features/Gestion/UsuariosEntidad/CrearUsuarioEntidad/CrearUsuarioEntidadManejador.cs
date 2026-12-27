@@ -1,6 +1,7 @@
 using DocSigner.Core.Excepciones;
 using DocSigner.Core.Seguridad;
 using DocSigner.Core.Utilitarios;
+using DocSigner.Features.Autenticacion;
 using DocSigner.Features.Gestion.Dominio;
 using DocSigner.Infrastructure.Persistence;
 using FluentValidation;
@@ -37,6 +38,7 @@ public class CrearUsuarioEntidadManejador(
             CreadoPor = usuarioActual.ObtenerId()
         };
 
+        Contrasenas.Asignar(usuario, solicitud.Contrasena);
         db.UsuariosEntidad.Add(usuario);
         try
         {

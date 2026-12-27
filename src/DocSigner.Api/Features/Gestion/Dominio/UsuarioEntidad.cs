@@ -29,6 +29,18 @@ public class UsuarioEntidad : ISoftDelete, IAuditable
 
     public bool EstaActivo { get; set; } = true;
 
+    // Acceso: sin hash, el usuario no puede iniciar sesión.
+    [MaxLength(500)]
+    public string? PasswordHash { get; set; }
+
+    /// <summary>Cambia con cada contraseña nueva e invalida los tokens emitidos antes.</summary>
+    public Guid SelloSeguridad { get; set; }
+
+    public int IntentosFallidos { get; set; }
+
+    /// <summary>Hora UTC hasta la que la cuenta no admite intentos.</summary>
+    public DateTime? BloqueadoHasta { get; set; }
+
     // Auditoría (IAuditable)
     public DateTime FechaCreacion { get; set; }
     public Guid CreadoPor { get; set; }

@@ -1,4 +1,5 @@
 using DocSigner.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -18,6 +19,9 @@ public sealed class DocSignerApiFactory : WebApplicationFactory<Program>
 {
     private readonly string nombreBase = Guid.NewGuid().ToString();
     private readonly string directorioTemporal = Path.Combine(Path.GetTempPath(), "docsigner-tests-" + Guid.NewGuid().ToString("N"));
+
+    /// <summary>Con <c>true</c> se exige el token JWT real; por defecto toda petición llega como administrador.</summary>
+    public bool AutenticacionReal { get; init; }
 
     /// <summary>Fábrica de contextos InMemory compartida por la API y por la propia prueba para preparar datos.</summary>
     public IFabricaContextoBaseDatos Fabrica => new FabricaInMemory(nombreBase);
@@ -40,13 +44,18 @@ public sealed class DocSignerApiFactory : WebApplicationFactory<Program>
                 ["Desarrollo:AplicarMigraciones"] = "false",
                 ["Desarrollo:Sembrar"] = "false",
                 ["Desarrollo:FirmaLocal:Habilitado"] = "false",
-                ["Gotenberg:Url"] = "http://localhost:3000"
+                ["Gotenberg:Url"] = "http://localhost:3000",
+                ["Autenticacion:AdministradorInicial:Email"] = ""
             }));
 
         builder.ConfigureTestServices(servicios =>
         {
             servicios.RemoveAll<IFabricaContextoBaseDatos>();
             servicios.AddSingleton<IFabricaContextoBaseDatos>(_ => new FabricaInMemory(nombreBase));
+
+            if (!AutenticacionReal)
+                servicios.AddAuthentication(AutenticacionDePrueba.Esquema)
+                    .AddScheme<AuthenticationSchemeOptions, AutenticacionDePrueba>(AutenticacionDePrueba.Esquema, null);
         });
     }
 

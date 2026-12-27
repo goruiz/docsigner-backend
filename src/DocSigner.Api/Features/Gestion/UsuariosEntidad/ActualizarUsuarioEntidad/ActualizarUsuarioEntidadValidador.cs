@@ -1,3 +1,4 @@
+using DocSigner.Features.Autenticacion;
 using FluentValidation;
 
 namespace DocSigner.Features.Gestion.UsuariosEntidad.ActualizarUsuarioEntidad;
@@ -19,6 +20,8 @@ public class ActualizarUsuarioEntidadValidador : AbstractValidator<ActualizarUsu
             .MaximumLength(200).WithMessage("El campo Email no puede superar 200 caracteres.")
             .EmailAddress().WithMessage("El campo Email no es una dirección de correo válida.")
             .When(x => x.Email is not null);
+        RuleFor(x => x.Contrasena).Cascade(CascadeMode.Stop).CumplePolitica()
+            .When(x => x.Contrasena is not null);
         RuleFor(x => x.PermisoVisualizacionId!.Value).GreaterThan(0).WithMessage("El campo PermisoVisualizacionId no es válido.")
             .When(x => x.PermisoVisualizacionId.HasValue);
     }

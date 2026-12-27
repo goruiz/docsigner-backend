@@ -1,3 +1,4 @@
+using DocSigner.Features.Autenticacion;
 using FluentValidation;
 
 namespace DocSigner.Features.Gestion.UsuariosEntidad.CrearUsuarioEntidad;
@@ -13,6 +14,7 @@ public class CrearUsuarioEntidadValidador : AbstractValidator<CrearUsuarioEntida
         RuleFor(x => x.Email).NotEmpty().WithMessage("El campo Email es obligatorio.")
             .MaximumLength(200).WithMessage("El campo Email no puede superar 200 caracteres.")
             .EmailAddress().WithMessage("El campo Email no es una dirección de correo válida.");
+        RuleFor(x => x.Contrasena).Cascade(CascadeMode.Stop).CumplePolitica();
         RuleFor(x => x.PermisoVisualizacionId).GreaterThan(0).WithMessage("El campo PermisoVisualizacionId es obligatorio.");
     }
 }

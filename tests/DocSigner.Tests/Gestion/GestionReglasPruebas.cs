@@ -49,6 +49,7 @@ public sealed class GestionReglasPruebas
 
     private static CrearUsuarioEntidadSolicitudDto Nuevo(string email = "ana@ejemplo.test", int permiso = 1) => new()
     {
+        Contrasena = "Clave-Segura-1",
         Nombres = "Ana", Apellidos = "Paz", Email = email, PermisoVisualizacionId = permiso, EstaActivo = true
     };
 
@@ -64,6 +65,7 @@ public sealed class GestionReglasPruebas
     {
         var resultado = new CrearUsuarioEntidadValidador().Validate(new CrearUsuarioEntidadSolicitudDto
         {
+            Contrasena = "Clave-Segura-1",
             Nombres = nombres, Apellidos = apellidos, Email = email, PermisoVisualizacionId = permiso
         });
 
@@ -78,6 +80,7 @@ public sealed class GestionReglasPruebas
         Assert.True(validador.Validate(Nuevo()).IsValid);
         Assert.False(validador.Validate(new CrearUsuarioEntidadSolicitudDto
         {
+            Contrasena = "Clave-Segura-1",
             Nombres = new string('a', 201), Apellidos = "Paz", Email = "a@b.test", PermisoVisualizacionId = 1
         }).IsValid);
     }

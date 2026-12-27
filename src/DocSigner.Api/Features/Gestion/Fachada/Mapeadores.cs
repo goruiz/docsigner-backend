@@ -55,12 +55,13 @@ public static class Mapeadores
 
     public static CrearUsuarioEntidadSolicitudDto Aplicar(this UsuarioCrearContrato c) => new()
     {
-        Nombres = c.Nombres, Apellidos = c.Apellidos, Email = c.Email, PermisoVisualizacionId = c.PermisoVisualizacionId, EstaActivo = c.EstaActivo
+        Nombres = c.Nombres, Apellidos = c.Apellidos, Email = c.Email, Contrasena = c.Contrasena,
+        PermisoVisualizacionId = c.PermisoVisualizacionId, EstaActivo = c.EstaActivo
     };
 
     public static ActualizarUsuarioEntidadSolicitudDto Aplicar(this UsuarioActualizarContrato c) => new()
     {
-        Id = c.Id, Nombres = c.Nombres, Apellidos = c.Apellidos, Email = c.Email,
+        Id = c.Id, Nombres = c.Nombres, Apellidos = c.Apellidos, Email = c.Email, Contrasena = c.Contrasena,
         PermisoVisualizacionId = c.PermisoVisualizacionId, EstaActivo = c.EstaActivo
     };
 

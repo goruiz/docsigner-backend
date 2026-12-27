@@ -1591,6 +1591,9 @@ namespace DocSigner.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<DateTime?>("BloqueadoHasta")
+                        .HasColumnType("datetime2");
+
                     b.Property<Guid>("CreadoPor")
                         .HasColumnType("uniqueidentifier");
 
@@ -1617,6 +1620,9 @@ namespace DocSigner.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("FechaModificacion")
                         .HasColumnType("datetime2");
 
+                    b.Property<int>("IntentosFallidos")
+                        .HasColumnType("int");
+
                     b.Property<Guid?>("ModificadoPor")
                         .HasColumnType("uniqueidentifier");
 
@@ -1625,8 +1631,15 @@ namespace DocSigner.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<string>("PasswordHash")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<int>("PermisoVisualizacionId")
                         .HasColumnType("int");
+
+                    b.Property<Guid>("SelloSeguridad")
+                        .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
 

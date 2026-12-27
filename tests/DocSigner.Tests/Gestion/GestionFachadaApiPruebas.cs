@@ -124,7 +124,7 @@ public sealed class GestionFachadaApiPruebas : IDisposable
     private async Task<int> CrearUsuarioAsync(string email, int permiso = 1, string nombres = "Ana")
     {
         Envoltura(await OkAsync(HttpMethod.Post, "/Gestion/UsuarioEntidad/Crear",
-            $$"""{"nombres":"{{nombres}}","apellidos":"Paz","email":"{{email}}","permisoVisualizacionId":{{permiso}},"estaActivo":true}"""));
+            $$"""{"nombres":"{{nombres}}","apellidos":"Paz","email":"{{email}}","contrasena":"Clave-Segura-1","permisoVisualizacionId":{{permiso}},"estaActivo":true}"""));
         var lista = await OkAsync(HttpMethod.Post, "/Gestion/UsuarioEntidad/GetByFilters", $$"""{"page":1,"pageSize":50,"email":"{{email}}"}""");
         return Envoltura(lista).GetProperty("data")[0].GetProperty("id").GetInt32();
     }
@@ -209,18 +209,23 @@ public sealed class GestionFachadaApiPruebas : IDisposable
         Envoltura(await OkAsync(HttpMethod.Post, "/Gestion/Grupo/AgregarEntidad", $$"""{"grupoId":{{grupo}},"entidadId":"{{entidadDos}}"}"""));
         Envoltura(await OkAsync(HttpMethod.Post, "/Gestion/Grupo/AgregarUsuario", $$"""{"grupoId":{{grupo}},"entidadUsuarioId":{{visor}}}"""));
 
-        var cuerpo = $$"""{"page":1,"pageSize":10,"UsuarioEntidadId":{{visor}},"UsuarioEntidadEmail":"visor@ejemplo.test"}""";
+        // La visibilidad sale de la sesión: lo que mande el navegador en los filtros no cuenta.
+        const string cuerpo = """{"page":1,"pageSize":10}""";
+        AutenticacionDePrueba.ComoVisualizador(cliente, visor, "visor@ejemplo.test");
         var datos = Envoltura(await OkAsync(HttpMethod.Post, "/Gestion/Solicitud/GetByFilters", cuerpo));
         Assert.Equal(2, datos.GetProperty("total").GetInt32());
         Assert.All(datos.GetProperty("data").EnumerateArray(),
             i => Assert.Equal("Entidad Dos", i.GetProperty("solicitud").GetProperty("entidad").GetProperty("descripcion").GetString()));
 
         // Desactivar la entidad del grupo retira el acceso.
+        AutenticacionDePrueba.ComoAdministrador(cliente);
         Envoltura(await OkAsync(HttpMethod.Delete, "/Gestion/Grupo/QuitarEntidad", $$"""{"grupoId":{{grupo}},"entidadId":"{{entidadDos}}"}"""));
+        AutenticacionDePrueba.ComoVisualizador(cliente, visor, "visor@ejemplo.test");
         Assert.Equal(0, Envoltura(await OkAsync(HttpMethod.Post, "/Gestion/Solicitud/GetByFilters", cuerpo)).GetProperty("total").GetInt32());
 
         // Un usuario desconocido no ve nada.
-        var desconocido = Envoltura(await OkAsync(HttpMethod.Post, "/Gestion/Solicitud/GetByFilters", """{"page":1,"pageSize":10,"UsuarioEntidadId":9999}"""));
+        AutenticacionDePrueba.ComoVisualizador(cliente, 9999, "nadie@ejemplo.test");
+        var desconocido = Envoltura(await OkAsync(HttpMethod.Post, "/Gestion/Solicitud/GetByFilters", cuerpo));
         Assert.Equal(0, desconocido.GetProperty("total").GetInt32());
     }
 
@@ -329,7 +334,7 @@ public sealed class GestionFachadaApiPruebas : IDisposable
         Assert.Contains("Administrador", permisos.EnumerateArray().Select(p => p.GetProperty("descripcion").GetString()));
 
         var crear = await OkAsync(HttpMethod.Post, "/Gestion/UsuarioEntidad/Crear",
-            """{"nombres":"Ana","apellidos":"Paz","email":"ana@ejemplo.test","permisoVisualizacionId":1,"estaActivo":true}""");
+            """{"nombres":"Ana","apellidos":"Paz","email":"ana@ejemplo.test","contrasena":"Clave-Segura-1","permisoVisualizacionId":1,"estaActivo":true}""");
         Assert.Equal(JsonValueKind.Null, Envoltura(crear).ValueKind);
 
         var lista = Envoltura(await OkAsync(HttpMethod.Post, "/Gestion/UsuarioEntidad/GetByFilters",
@@ -369,7 +374,7 @@ public sealed class GestionFachadaApiPruebas : IDisposable
 
         // Correo duplicado (sin distinguir mayúsculas) al crear y al actualizar.
         var (e1, j1) = await EnviarAsync(HttpMethod.Post, "/Gestion/UsuarioEntidad/Crear",
-            """{"nombres":"X","apellidos":"Y","email":"UNO@ejemplo.test","permisoVisualizacionId":1,"estaActivo":true}""");
+            """{"nombres":"X","apellidos":"Y","email":"UNO@ejemplo.test","contrasena":"Clave-Segura-1","permisoVisualizacionId":1,"estaActivo":true}""");
         Assert.Equal(HttpStatusCode.BadRequest, e1);
         Assert.Contains("correo", j1.GetProperty("mensaje").GetString());
 
@@ -377,11 +382,11 @@ public sealed class GestionFachadaApiPruebas : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, e2);
 
         // Validación: campos obligatorios, correo inválido, permiso inexistente.
-        var (e3, j3) = await EnviarAsync(HttpMethod.Post, "/Gestion/UsuarioEntidad/Crear", """{"nombres":"","apellidos":"Y","email":"no-es-correo","permisoVisualizacionId":1}""");
+        var (e3, j3) = await EnviarAsync(HttpMethod.Post, "/Gestion/UsuarioEntidad/Crear", """{"nombres":"","apellidos":"Y","email":"no-es-correo","contrasena":"Clave-Segura-1","permisoVisualizacionId":1}""");
         Assert.Equal(HttpStatusCode.BadRequest, e3);
         Assert.True(j3.GetProperty("errores").GetArrayLength() >= 2);
 
-        var (e4, _) = await EnviarAsync(HttpMethod.Post, "/Gestion/UsuarioEntidad/Crear", """{"nombres":"A","apellidos":"B","email":"a@b.test","permisoVisualizacionId":77}""");
+        var (e4, _) = await EnviarAsync(HttpMethod.Post, "/Gestion/UsuarioEntidad/Crear", """{"nombres":"A","apellidos":"B","email":"a@b.test","contrasena":"Clave-Segura-1","permisoVisualizacionId":77}""");
         Assert.Equal(HttpStatusCode.BadRequest, e4);
 
         var (e5, _) = await EnviarAsync(HttpMethod.Put, "/Gestion/UsuarioEntidad/Actualizar", """{"id":9999,"nombres":"Z"}""");

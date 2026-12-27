@@ -1,6 +1,7 @@
 using DocSigner.Core.Hosting;
 using DocSigner.Core.Middleware;
 using DocSigner.Core.Opciones;
+using DocSigner.Features.Autenticacion;
 using DocSigner.Features.FirmaMasiva;
 using DocSigner.Features.Firmas;
 using DocSigner.Features.Gestion;
@@ -17,6 +18,7 @@ builder.Services.AddInfraestructura(builder.Configuration);
 builder.Services.AddFirmas(builder.Configuration);
 builder.Services.AddFirmaMasiva(builder.Configuration);
 builder.Services.AddGestion(builder.Configuration);
+builder.Services.AddAutenticacion(builder.Configuration);
 
 var app = builder.Build();
 
@@ -30,12 +32,16 @@ if (app.Services.GetRequiredService<IOptions<SwaggerOpciones>>().Value.Habilitad
     app.UseSwaggerUI();
 }
 
-// Punto de extensión para autenticación: añadir aquí app.UseAuthentication(); app.UseAuthorization();
-// y aplicar .RequireAuthorization() sobre el grupo "/api" en EndpointsExtension.
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
+
 app.MapDocSigner();
 
 // Solo en Development: migraciones y datos de ejemplo (usuario administrador, catálogos, solicitudes). No-op en otros entornos.
 await app.InicializarDesarrolloAsync();
+// En cualquier entorno, si está configurado (después de las migraciones de desarrollo).
+await app.InicializarAdministradorAsync();
 
 await app.RunAsync();
 

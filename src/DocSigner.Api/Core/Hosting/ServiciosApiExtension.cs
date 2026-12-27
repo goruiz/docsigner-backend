@@ -49,11 +49,24 @@ public static class ServiciosApiExtension
 
         services.AddEndpointsApiExplorer();
         services.AddSwaggerGen(opciones =>
+        {
             opciones.SwaggerDoc("v1", new OpenApiInfo
             {
                 Title = $"API DocSigner - {entorno.EnvironmentName}",
                 Version = "v1"
-            }));
+            });
+            // Botón "Authorize": pegar el token que devuelve /api/docsigner/auth/login.
+            opciones.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+            {
+                Type = SecuritySchemeType.Http,
+                Scheme = "bearer",
+                BearerFormat = "JWT"
+            });
+            opciones.AddSecurityRequirement(documento => new OpenApiSecurityRequirement
+            {
+                [new OpenApiSecuritySchemeReference("Bearer", documento)] = []
+            });
+        });
 
         services.AgregarManejadoresPorConvencion();
         return services;

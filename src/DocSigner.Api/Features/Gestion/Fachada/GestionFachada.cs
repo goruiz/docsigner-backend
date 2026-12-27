@@ -1,9 +1,13 @@
+using System.Security.Claims;
 using DocSigner.Core.Excepciones;
+using DocSigner.Core.Utilitarios;
+using DocSigner.Features.Autenticacion;
 using DocSigner.Features.Firmas.Entidad.ObtenerTodosEntidades;
 using DocSigner.Features.Firmas.Estado.ObtenerTodosEstados;
 using DocSigner.Features.Gestion.Entidades.BuscarEntidadesNoAsignadasPorGrupo;
 using DocSigner.Features.Gestion.Entidades.BuscarEntidadesPorGrupo;
 using DocSigner.Features.Gestion.Grupos.ActualizarGrupo;
+using DocSigner.Features.Gestion.Solicitudes;
 using DocSigner.Features.Gestion.Grupos.AgregarEntidadAGrupo;
 using DocSigner.Features.Gestion.Grupos.AgregarUsuarioAGrupo;
 using DocSigner.Features.Gestion.Grupos.BuscarGrupos;
@@ -42,23 +46,32 @@ public static class GestionFachada
     /// <summary>Mapea los 25 endpoints del contrato bajo <see cref="Prefijo"/>.</summary>
     public static IEndpointRouteBuilder MapGestionFachada(this IEndpointRouteBuilder app)
     {
-        var g = app.MapGroup(Prefijo);
+        var g = app.MapGroup(Prefijo).RequireAuthorization();
 
         MapSolicitudes(g.MapGroup("").WithTags("Gestion - Solicitudes"));
         MapUsuarios(g.MapGroup("/UsuarioEntidad").WithTags("Gestion - UsuarioEntidad"));
-        MapGrupos(g.MapGroup("/Grupo").WithTags("Gestion - Grupo"));
+        MapGrupos(g.MapGroup("/Grupo").WithTags("Gestion - Grupo").RequireAuthorization(Sesion.PoliticaAdministrador));
         MapEntidades(g.MapGroup("/Entidad").WithTags("Gestion - Entidad"));
         return app;
     }
 
     private static void MapSolicitudes(RouteGroupBuilder g)
     {
-        g.MapPost("/Solicitud/GetByFilters", async ([FromBody] SolicitudFiltrosContrato filtros, ConsultarSolicitudesManejador manejador, CancellationToken ct) =>
-            RespuestasGestion.Ok((await manejador.EjecutarAsync((filtros ?? new()).Aplicar(), ct)).APagina(s => s.AItem())))
+        g.MapPost("/Solicitud/GetByFilters", async ([FromBody] SolicitudFiltrosContrato filtros, ClaimsPrincipal sesion, ConsultarSolicitudesManejador manejador, CancellationToken ct) =>
+            {
+                var consulta = (filtros ?? new()).Aplicar();
+                // La visibilidad sale de la sesión, nunca de lo que envíe el navegador.
+                consulta.UsuarioEntidadId = sesion.EsAdministrador() ? null : sesion.ObtenerUsuarioEntidadId();
+                consulta.UsuarioEntidadEmail = sesion.EsAdministrador() ? null : sesion.ObtenerEmailSesion();
+                return RespuestasGestion.Ok((await manejador.EjecutarAsync(consulta, ct)).APagina(s => s.AItem()));
+            })
             .WithName("Gestion_Solicitud_GetByFilters").WithSummary("Consulta paginada de solicitudes (filtros de seguridad por grupos para no administradores).");
 
-        g.MapGet("/Solicitud/Buscar/Unico/Guid", async (string guid, BuscarSolicitudBasicaManejador manejador, CancellationToken ct) =>
+        g.MapGet("/Solicitud/Buscar/Unico/Guid", async (string guid, ClaimsPrincipal sesion, AccesoSolicitudManejador acceso, BuscarSolicitudBasicaManejador manejador, CancellationToken ct) =>
             {
+                if (!await acceso.PuedeVerAsync(sesion, guid, ct))
+                    return RespuestasGestion.SinDatos(404, "Solicitud no encontrada");
+
                 var datos = await manejador.EjecutarAsync(guid, ct);
                 return datos is null
                     ? RespuestasGestion.SinDatos(404, "Solicitud no encontrada")
@@ -70,21 +83,28 @@ public static class GestionFachada
             RespuestasGestion.Ok((await manejador.EjecutarAsync()).ACatalogo()))
             .WithName("Gestion_Estado_Buscar").WithSummary("Catálogo de estados.");
 
-        g.MapGet("/Documento/Descargar", async (string guid, DescargarDocumentosSolicitudManejador manejador) =>
-            RespuestasGestion.Arreglo(await manejador.EjecutarAsync(guid)))
+        g.MapGet("/Documento/Descargar", async (string guid, ClaimsPrincipal sesion, AccesoSolicitudManejador acceso, DescargarDocumentosSolicitudManejador manejador, CancellationToken ct) =>
+            RespuestasGestion.Arreglo(await acceso.PuedeVerAsync(sesion, guid, ct) ? await manejador.EjecutarAsync(guid) : []))
             .WithName("Gestion_Documento_Descargar").WithSummary("PDFs (base64) de una solicitud, sin envoltura.");
     }
 
-    private static void MapUsuarios(RouteGroupBuilder g)
+    private static void MapUsuarios(RouteGroupBuilder usuarios)
     {
-        g.MapGet("/ObtenerPermisosByEmail", async (string email, ObtenerPermisosPorEmailManejador manejador, CancellationToken ct) =>
+        usuarios.MapGet("/ObtenerPermisosByEmail", async (string email, ClaimsPrincipal sesion, ObtenerPermisosPorEmailManejador manejador, CancellationToken ct) =>
             {
+                if (!sesion.EsAdministrador()
+                    && !string.Equals(email?.Trim(), sesion.ObtenerEmailSesion(), StringComparison.OrdinalIgnoreCase))
+                    return Results.Json(new { mensaje = "Solo puede consultar sus propios permisos." }, statusCode: StatusCodes.Status403Forbidden);
+
                 var permisos = await manejador.EjecutarAsync(email, ct);
                 return permisos is null
                     ? RespuestasGestion.SinDatos(404, "El usuario no tiene permisos asignados.")
                     : RespuestasGestion.Ok(permisos.AContrato());
             })
             .WithName("Gestion_UsuarioEntidad_ObtenerPermisosByEmail").WithSummary("Permiso del usuario actual por correo.");
+
+        // El resto de la gestión de usuarios es exclusiva de administradores.
+        var g = usuarios.MapGroup("").RequireAuthorization(Sesion.PoliticaAdministrador);
 
         g.MapPost("/GetByFilters", async ([FromBody] UsuarioFiltrosContrato filtros, BuscarUsuariosEntidadManejador manejador, CancellationToken ct) =>
             RespuestasGestion.Ok((await manejador.EjecutarAsync((filtros ?? new()).Aplicar(), ct)).APagina(u => u.AContrato())))
@@ -101,15 +121,23 @@ public static class GestionFachada
             })
             .WithName("Gestion_UsuarioEntidad_Crear").WithSummary("Crea un usuario.");
 
-        g.MapPut("/Actualizar", async ([FromBody] UsuarioActualizarContrato cuerpo, ActualizarUsuarioEntidadManejador manejador, CancellationToken ct) =>
+        g.MapPut("/Actualizar", async ([FromBody] UsuarioActualizarContrato cuerpo, ClaimsPrincipal sesion, ActualizarUsuarioEntidadManejador manejador, CancellationToken ct) =>
             {
+                if (cuerpo?.Id == sesion.ObtenerUsuarioEntidadId()
+                    && (cuerpo.EstaActivo == false || cuerpo.PermisoVisualizacionId is { } permiso
+                        && permiso != ConstantesNegocio.PermisosDeVisualizacion.Administrador))
+                    throw new ReglaNegocioException("No puede desactivar ni quitar el rol de administrador a su propia cuenta.");
+
                 await manejador.EjecutarAsync((cuerpo ?? new()).Aplicar(), ct);
                 return RespuestasGestion.Escritura("Usuario actualizado correctamente.");
             })
             .WithName("Gestion_UsuarioEntidad_Actualizar").WithSummary("Actualiza parcialmente un usuario.");
 
-        g.MapDelete("/Eliminar", async (int id, EliminarUsuarioEntidadManejador manejador, CancellationToken ct) =>
+        g.MapDelete("/Eliminar", async (int id, ClaimsPrincipal sesion, EliminarUsuarioEntidadManejador manejador, CancellationToken ct) =>
             {
+                if (id == sesion.ObtenerUsuarioEntidadId())
+                    throw new ReglaNegocioException("No puede eliminar su propia cuenta.");
+
                 await manejador.EjecutarAsync(id, ct);
                 return RespuestasGestion.Escritura("Usuario eliminado correctamente.");
             })
@@ -194,11 +222,13 @@ public static class GestionFachada
             RespuestasGestion.Ok((await manejador.EjecutarAsync()).ACatalogo()))
             .WithName("Gestion_Entidad_Buscar").WithSummary("Catálogo de entidades.");
 
-        g.MapGet("/BuscarPorGrupo", async (int grupoId, BuscarEntidadesPorGrupoManejador manejador, CancellationToken ct) =>
+        var admin = g.MapGroup("").RequireAuthorization(Sesion.PoliticaAdministrador);
+
+        admin.MapGet("/BuscarPorGrupo", async (int grupoId, BuscarEntidadesPorGrupoManejador manejador, CancellationToken ct) =>
             RespuestasGestion.Ok((await manejador.EjecutarAsync(grupoId, ct)).Select(e => e.AContrato()).ToList()))
             .WithName("Gestion_Entidad_BuscarPorGrupo").WithSummary("Entidades asignadas a un grupo.");
 
-        g.MapGet("/BuscarNoAsignadasPorGrupo", async (int grupoId, BuscarEntidadesNoAsignadasPorGrupoManejador manejador, CancellationToken ct) =>
+        admin.MapGet("/BuscarNoAsignadasPorGrupo", async (int grupoId, BuscarEntidadesNoAsignadasPorGrupoManejador manejador, CancellationToken ct) =>
             RespuestasGestion.Ok((await manejador.EjecutarAsync(grupoId, ct)).Select(e => e.AContrato()).ToList()))
             .WithName("Gestion_Entidad_BuscarNoAsignadasPorGrupo").WithSummary("Entidades no asignadas a un grupo.");
     }

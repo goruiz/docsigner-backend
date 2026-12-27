@@ -1,6 +1,7 @@
 using DocSigner.Core.Excepciones;
 using DocSigner.Core.Seguridad;
 using DocSigner.Core.Utilitarios;
+using DocSigner.Features.Autenticacion;
 using DocSigner.Infrastructure.Persistence;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
@@ -41,6 +42,8 @@ public class ActualizarUsuarioEntidadManejador(
         }
 
         if (solicitud.EstaActivo.HasValue) usuario.EstaActivo = solicitud.EstaActivo.Value;
+
+        if (solicitud.Contrasena is not null) Contrasenas.Asignar(usuario, solicitud.Contrasena);
 
         usuario.FechaModificacion = FechaEcuador.Ahora;
         usuario.ModificadoPor = usuarioActual.ObtenerId();
