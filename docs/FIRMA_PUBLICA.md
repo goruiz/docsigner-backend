@@ -1,6 +1,6 @@
-# Endpoints públicos de firma (`/api/equisigner/firma-publica/{id}`)
+# Endpoints públicos de firma (`/api/docsigner/firma-publica/{id}`)
 
-Son independientes; no cambian `/api/equisigner/solicitud/*` ni `/Gestion/*`. Razón: los endpoints de consulta (`solicitud/unico/{guid}/sin-documento`) exponen identificación, correo, celular, `SignUuid`, tramas del gestor documental y la firma exige que el cliente reenvíe esos datos para firmar. Aquí el navegador solo recibe datos enmascarados y envía únicamente su decisión; el resto se toma de la solicitud almacenada y se delega en `FirmarSolicitudManejador` / `RechazarSolicitudManejador` sin modificarlos.
+Son independientes; no cambian `/api/docsigner/solicitud/*` ni `/Gestion/*`. Razón: los endpoints de consulta (`solicitud/unico/{guid}/sin-documento`) exponen identificación, correo, celular, `SignUuid`, tramas del gestor documental y la firma exige que el cliente reenvíe esos datos para firmar. Aquí el navegador solo recibe datos enmascarados y envía únicamente su decisión; el resto se toma de la solicitud almacenada y se delega en `FirmarSolicitudManejador` / `RechazarSolicitudManejador` sin modificarlos.
 
 `{id}` es el `Id` de la solicitud original (el del enlace). Estado deducido: existe una fila hija (`IdDependiente = id`) Firmado, Rechazado o Cancelado → `Firmada`/`Rechazada`/`Anulada`; si no, la original: `Guardado/Enviado` y `SolicitudValida = 0` → `Vencida` si pasó `FechaVigencia` (hora de Ecuador) o `Pendiente`; otro caso → `NoDisponible`. Maestras o GUID desconocidos → 404.
 

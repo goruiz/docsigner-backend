@@ -6,7 +6,7 @@ Este módulo implementa la descarga de la plantilla Excel, la consulta de la car
 
 ## Configuración persistente
 
-La configuración por entidad se almacena en `Equisigner.ConfiguracionFirmaMasiva`. La raíz de archivos continúa configurándose por ambiente en `FIRMA_MASIVA` dentro de appsettings:
+La configuración por entidad se almacena en `DocSigner.ConfiguracionFirmaMasiva`. La raíz de archivos continúa configurándose por ambiente en `FIRMA_MASIVA` dentro de appsettings:
 
 - `Raiz`: raíz efectiva en Windows.
 - `Raiz_linux`: raíz efectiva en Linux o contenedor.
@@ -33,7 +33,7 @@ El `EntidadId` puede variar entre ambientes. Debe buscarse la entidad en cada am
 Ejemplo para Formulario 107, reemplazando el `EntidadId` por el GUID encontrado en el ambiente destino:
 
 ```sql
-INSERT INTO [Equisigner].[ConfiguracionFirmaMasiva]
+INSERT INTO [DocSigner].[ConfiguracionFirmaMasiva]
 (
     [Id], [EntidadId], [Activo], [RutaEntrada],
     [GuardarFirmadosEnSalida], [RutaSalida], [FechaCreacion], [CreadoPor],
@@ -97,9 +97,9 @@ La operación es estrictamente de solo lectura: no persiste nada, no crea, no mu
 
 Si al Excel le falta alguna columna obligatoria (`IDENTIFICACION`, `NOMBRES`, `CORREO`, `CELULAR`) responde 400 con `Faltan las columnas obligatorias: {columnas}`.
 
-#### Límites de EquiSigner
+#### Límites de DocSigner
 
-En el paso ④ cada fila `Listo` se enviará con `CrearSolicitudManejador` del módulo Firmas. Para que una fila no quede `Listo` y falle recién al enviarse, la validación aplica por adelantado las reglas de `src/Equisigner.Api/Features/Firmas/Solicitud/Crear/CrearSolicitudValidador.cs`. Los valores están replicados en `ValidarCarga/LimitesFirmaMasiva.cs` (no se referencia el validador de Firmas); si esas reglas cambian, deben actualizarse ahí:
+En el paso ④ cada fila `Listo` se enviará con `CrearSolicitudManejador` del módulo Firmas. Para que una fila no quede `Listo` y falle recién al enviarse, la validación aplica por adelantado las reglas de `src/DocSigner.Api/Features/Firmas/Solicitud/Crear/CrearSolicitudValidador.cs`. Los valores están replicados en `ValidarCarga/LimitesFirmaMasiva.cs` (no se referencia el validador de Firmas); si esas reglas cambian, deben actualizarse ahí:
 
 | Constante | Valor | Regla en `CrearSolicitudValidador` |
 |---|---:|---|

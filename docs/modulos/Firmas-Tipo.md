@@ -1,13 +1,13 @@
-# Módulo Tipo (Equisigner)
+# Módulo Tipo (DocSigner)
 
 Catálogo de tipos de solicitud, referenciado por `Solicitud.TipoId`. Datos base: `MAESTRA` y `NORMAL` (`CodigosCatalogo.Tipos`).
 
 ## Modelo de datos
-- Esquema: `Equisigner`.
+- Esquema: `DocSigner`.
 - Tabla: `Tipo` (`Id` Guid, `Codigo` único máx. 50, `Descripcion`, `Activo`, auditoría, borrado lógico).
 
 ## Endpoints
-- `GET /api/equisigner/tipo` → `ObtenerTodosTiposPuntoEntrada` (lista completa, solo lectura; devuelve `id`, `codigo`, `descripcion`, `activo`).
+- `GET /api/docsigner/tipo` → `ObtenerTodosTiposPuntoEntrada` (lista completa, solo lectura; devuelve `id`, `codigo`, `descripcion`, `activo`).
 
 ## Integración con Solicitud
 - `SolicitudEntidad.TipoId` (FK opcional a `TipoEntidad`).

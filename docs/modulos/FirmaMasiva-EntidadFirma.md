@@ -2,7 +2,7 @@
 
 ## Propósito
 
-Expone el catálogo de tipos de documento habilitados para el asistente de Firma Masiva. En Equisigner, cada fila de `Entidad` representa un tipo de documento; el catálogo muestra únicamente entidades no eliminadas que tienen una configuración activa y válida en `Equisigner.ConfiguracionFirmaMasiva`.
+Expone el catálogo de tipos de documento habilitados para el asistente de Firma Masiva. En DocSigner, cada fila de `Entidad` representa un tipo de documento; el catálogo muestra únicamente entidades no eliminadas que tienen una configuración activa y válida en `DocSigner.ConfiguracionFirmaMasiva`.
 
 La configuración persistente contiene `EntidadId`, `Activo`, `RutaEntrada`, `GuardarFirmadosEnSalida`, `RutaSalida`, auditoría (`FechaCreacion`, `CreadoPor`, `FechaModificacion`, `ModificadoPor`) y borrado lógico (`EsEliminado`, `FechaEliminacion`, `EliminadoPor`). La tabla tiene el índice único filtrado `UX_ConfiguracionFirmaMasiva_EntidadId` sobre configuraciones no eliminadas y el check constraint `CK_ConfiguracionFirmaMasiva_RutaSalida`, que obliga a informar `RutaSalida` cuando se guardan firmados en salida.
 
@@ -15,7 +15,7 @@ El `Id` de `Entidad` puede variar entre ambientes. Debe buscarse por `Codigo` o 
 Ejemplo para Formulario 107:
 
 ```sql
-INSERT INTO [Equisigner].[ConfiguracionFirmaMasiva]
+INSERT INTO [DocSigner].[ConfiguracionFirmaMasiva]
 (
     [Id], [EntidadId], [Activo], [RutaEntrada],
     [GuardarFirmadosEnSalida], [RutaSalida], [FechaCreacion], [CreadoPor],

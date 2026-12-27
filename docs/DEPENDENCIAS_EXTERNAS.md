@@ -3,7 +3,7 @@
 La configuración se divide en dos orígenes:
 
 1. **Archivos/variables de entorno de la aplicación** (`appsettings*.json`, user-secrets, variables `Seccion__Clave`): infraestructura propia (base de datos, carpetas, Gotenberg, Hangfire...).
-2. **Tabla `Equisigner.CatalogoCredencial`** (gestionada por `/api/equisigner/catalogo-credencial`): URL, tokens, usuario/contraseña y plantillas HTML de las integraciones de negocio
+2. **Tabla `DocSigner.CatalogoCredencial`** (gestionada por `/api/docsigner/catalogo-credencial`): URL, tokens, usuario/contraseña y plantillas HTML de las integraciones de negocio
    (Eclisoft, gestor documental, SMTP, colas, CRM, microservicio de clientes). Cada fila se identifica por `Identificador`. **Se guardan en texto plano** (ver `DECISIONES.md` D-07).
 
 Legenda: `[S]` = secreto (user-secrets / variable de entorno / gestor de secretos; nunca en el repositorio).
@@ -12,7 +12,7 @@ Legenda: `[S]` = secreto (user-secrets / variable de entorno / gestor de secreto
 
 | Clave | Uso |
 |---|---|
-| `ConnectionStrings:WebApiDatabase` `[S]` | Base de datos del producto (esquema `Equisigner`) y almacenamiento de Hangfire (esquema `HangFire`, lo crea Hangfire). En Development apunta a LocalDB sin credenciales. |
+| `ConnectionStrings:WebApiDatabase` `[S]` | Base de datos del producto (esquema `DocSigner`) y almacenamiento de Hangfire (esquema `HangFire`, lo crea Hangfire). En Development apunta a LocalDB sin credenciales. |
 
 ## 2. Hangfire (Firma Masiva)
 
@@ -52,7 +52,7 @@ Sección `WEBHOOK_CONFIRMACION_FIRMA`: `PermitirHostsInternos` (false en QA/PRD;
 
 | Integración | Identificadores | Campos usados |
 |---|---|---|
-| **Eclisoft** (proveedor de firma) | `ECLISOFTAUTENTICACION`, `ECLISOFTAUTENTICACIONOTP`, `ECLISOFTCREARSOLICITUD`, `ECLISOFTSUBIRDOCUMENTO`, `ECLISOFTSUBIRIMAGEN`, `ECLISOFTGENERAROTP`, `ECLISOFTFIRMARDOCUMENTO`, `ECLISOFTCONSULTARDOCUMENTOFIRMADO`, `ECLISOFTGENERARFIRMAONBOARDING`, `FIRMARDOCUMENTOQR`, `EQUISIGNERFIRMASIMPLE`, `EQUISIGNERFIRMASIMPLEMASIVO` | `Url`, `Usuario`, `Contrasena`, `Token`, `Token2`, `Otp` |
+| **Eclisoft** (proveedor de firma) | `ECLISOFTAUTENTICACION`, `ECLISOFTAUTENTICACIONOTP`, `ECLISOFTCREARSOLICITUD`, `ECLISOFTSUBIRDOCUMENTO`, `ECLISOFTSUBIRIMAGEN`, `ECLISOFTGENERAROTP`, `ECLISOFTFIRMARDOCUMENTO`, `ECLISOFTCONSULTARDOCUMENTOFIRMADO`, `ECLISOFTGENERARFIRMAONBOARDING`, `FIRMARDOCUMENTOQR`, `DOCSIGNERFIRMASIMPLE`, `DOCSIGNERFIRMASIMPLEMASIVO` | `Url`, `Usuario`, `Contrasena`, `Token`, `Token2`, `Otp` |
 | **Correo (SMTP)** | Sección `Smtp` de configuración (Resend por defecto; `Contrasena` = API key `[S]`). Si no está completa, se usa la credencial `ENVIOCORREOELECTRONICO` como respaldo. Plantillas en el catálogo: `PLANTILLACORREOELECTRONICOSOLICITUD`, `...FIRMADO`, `...RECHAZADO`, `...NOTIFICANTES`, `...NOTIFICANTESEXITO` | Respaldo: `Url` = host, `Token` = puerto (587 si no es numérico), `Usuario`/`Contrasena`, `Otp` = remitente; `PlantillaHtml` en las plantillas. Ver `PRUEBA_FIRMA_LOCAL.md` |
 | **Microservicio de clientes** | `MICROSERVICIOSCONSULTARCLIENTE` (opcional: si falta o no responde, la sincronización de clientes usa los datos locales o recibidos y registra un aviso) | `Url`, `Token` |
 | **Gestor documental** | `SUBIRDOCUMENTOGESTORDOCUMENTAL`, `DESCARGARDOCUMENTOGESTORDOCUMENTAL`, `DESCARGARDOCUMENTOGESTORDOCUMENTALALTERNO` (+ tramas en `Entidad.TramaSubida/DescargaGestorDocumental`) | `Url`, `Token`, `Token2` |
@@ -67,7 +67,7 @@ El worker consumidor de Service Bus (procesa `pre-firmar`) **no forma parte** de
 
 | Clave | Uso |
 |---|---|
-| `Firma:UrlBasePaginaFirma` | URL base de la página pública de firma (p. ej. `https://firma.ejemplo.com/firmar/`). Si se informa, el enlace de las solicitudes individuales nuevas es `{base}{id}`; vacía = se usa la `Url` de la credencial `EQUISIGNERFIRMASIMPLE` + id. Solo afecta a `POST /solicitud`. |
+| `Firma:UrlBasePaginaFirma` | URL base de la página pública de firma (p. ej. `https://firma.ejemplo.com/firmar/`). Si se informa, el enlace de las solicitudes individuales nuevas es `{base}{id}`; vacía = se usa la `Url` de la credencial `DOCSIGNERFIRMASIMPLE` + id. Solo afecta a `POST /solicitud`. |
 | `Cors:OrigenesPermitidos` | Lista de orígenes permitidos (Development: `http://localhost:4200`). Vacío = ninguno. |
 | `Swagger:Habilitado` | Publica `/swagger` (por defecto `true`). |
 | `Limites:MaxTamanoCuerpoBytes` | Tamaño máximo de petición/multipart (def. 200 MB; PDFs y Excel de carga masiva). |

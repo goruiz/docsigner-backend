@@ -1,4 +1,4 @@
-# Módulo Cliente (Equisigner)
+# Módulo Cliente (DocSigner)
 
 Clientes de firmas electrónicas. Además del CRUD básico, el módulo unifica en una sola operación de upsert (`EditarCliente`) el alta y la modificación,
 y ofrece una operación de negocio (`SincronizarClienteDesdeMicroservicio`) que integra un microservicio externo de clientes.
@@ -7,7 +7,7 @@ Usa el módulo `CatalogoCredenciales`, del que consume la credencial con identif
 
 ## Modelo de datos
 
-- **`ClienteEntidad`** (`[Equisigner].[Cliente]`): `Id` (Guid), `Identificacion` (único, indexado, máx. 20), `Nombres`, `ApellidoPaterno`, `ApellidoMaterno`,
+- **`ClienteEntidad`** (`[DocSigner].[Cliente]`): `Id` (Guid), `Identificacion` (único, indexado, máx. 20), `Nombres`, `ApellidoPaterno`, `ApellidoMaterno`,
   `Provincia`, `Ciudad`, `Direccion` (máx. 200 cada uno), más auditoría (`IAuditable`) y borrado lógico (`ISoftDelete`).
   Los valores por defecto (`"..."`, `"PICHINCHA"`, `"QUITO"`) se aplican en el `Manejador` de `EditarCliente`, no en la entidad.
 
@@ -15,10 +15,10 @@ Usa el módulo `CatalogoCredenciales`, del que consume la credencial con identif
 
 | Operación | Método/Ruta |
 |---|---|
-| `ObtenerClientePorIdentificacion` | `GET /api/equisigner/cliente/{identificacion}` |
-| `ObtenerTodosClientes` | `GET /api/equisigner/cliente` |
-| `EditarCliente` | `PUT /api/equisigner/cliente` |
-| `SincronizarClienteDesdeMicroservicio` | `POST /api/equisigner/cliente/sincronizar-microservicio` |
+| `ObtenerClientePorIdentificacion` | `GET /api/docsigner/cliente/{identificacion}` |
+| `ObtenerTodosClientes` | `GET /api/docsigner/cliente` |
+| `EditarCliente` | `PUT /api/docsigner/cliente` |
+| `SincronizarClienteDesdeMicroservicio` | `POST /api/docsigner/cliente/sincronizar-microservicio` |
 
 ### `EditarCliente` (upsert)
 
@@ -38,11 +38,11 @@ si no hay ninguno, el cliente se crea con los valores por defecto. Cuando el mic
 
 ## Infraestructura de integración externa
 
-- **`IClienteMicroservicioClient`** / **`ClienteMicroservicioClient`** (`src/Equisigner.Api/Features/Firmas/Cliente/Infraestructura/`): encapsula la llamada HTTP al
+- **`IClienteMicroservicioClient`** / **`ClienteMicroservicioClient`** (`src/DocSigner.Api/Features/Firmas/Cliente/Infraestructura/`): encapsula la llamada HTTP al
   microservicio externo (POST con los parámetros que éste exige, no un GET simple por identificación) usando `IHttpClientFactory`, con cabeceras por solicitud
-  (`Accept: application/json`, `User-Agent: Equisigner`). Aísla la integración del manejador de negocio.
+  (`Accept: application/json`, `User-Agent: DocSigner`). Aísla la integración del manejador de negocio.
 - **`ClienteMicroservicioRespuestaDto`**: DTO de respuesta del microservicio (`cli_nombre`, `cli_apellido1`, `cli_apellido2`, `cli_dir_detalle`, `cli_dir_cod_prov`, `cli_dir_cod_ciudad`).
 
 ## Migraciones
 
-Tablas creadas por la migración `Inicial` sobre `BddEquisignerContext` (ver `Infrastructure/Persistence/Migrations/`).
+Tablas creadas por la migración `Inicial` sobre `BddDocSignerContext` (ver `Infrastructure/Persistence/Migrations/`).

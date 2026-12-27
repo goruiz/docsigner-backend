@@ -11,20 +11,20 @@ Cliente HTTP ──► ManejadorErroresMiddleware ──► CORS ──► Swagg
                                                                           │
                                                        Manejador (caso de uso) ◄── Validador (FluentValidation)
                                                                           │
-                              IFabricaContextoBaseDatos ──► BddEquisignerContext ──► SQL Server (esquema "Equisigner")
+                              IFabricaContextoBaseDatos ──► BddDocSignerContext ──► SQL Server (esquema "DocSigner")
                                                                           │
                        Clientes de integración (Eclisoft, gestor documental, CRM, microservicio de clientes, Service Bus, SMTP, Gotenberg, webhook)
                                                                           │
                               Hangfire (cola "firma_masiva") ──► ProcesarLoteFirmaMasivaTrabajo
 ```
 
-## Estructura del proyecto `src/Equisigner.Api`
+## Estructura del proyecto `src/DocSigner.Api`
 
 | Carpeta | Contenido |
 |---|---|
 | `Program.cs` | Composición mínima: servicios, pipeline, endpoints. |
 | `Core/` | Elementos transversales sin dependencias de infraestructura: `Dominio` (`IAuditable`, `ISoftDelete`), `Excepciones` (`ReglaNegocioException`, `ValidacionAppException`, `NotFoundAppException`, `FirmaEnCursoException`), `Middleware` (manejo centralizado de errores), `Seguridad` (`IUsuarioActual`), `Utilitarios` (`FechaEcuador`, `TextoUtil`, `CodigosCatalogo`, `ConstantesNegocio`, paginación), `Hosting` (registro de servicios API y mapeo de endpoints), `Opciones` (opciones tipadas de CORS, Swagger, Gotenberg, límites, Hangfire). |
-| `Infrastructure/` | `Persistence` (`BddEquisignerContext`, `IFabricaContextoBaseDatos`/`FabricaContextoBaseDatos`, `CatalogosExtensiones`, fábrica de diseño, `Migrations`, `Desarrollo` con el sembrado), `AlmacenDocumentos` (almacén en carpeta compartida), `InfrastructureModule` (DI de persistencia, almacén, Gotenberg, Hangfire, validadores). |
+| `Infrastructure/` | `Persistence` (`BddDocSignerContext`, `IFabricaContextoBaseDatos`/`FabricaContextoBaseDatos`, `CatalogosExtensiones`, fábrica de diseño, `Migrations`, `Desarrollo` con el sembrado), `AlmacenDocumentos` (almacén en carpeta compartida), `InfrastructureModule` (DI de persistencia, almacén, Gotenberg, Hangfire, validadores). |
 | `Features/Firmas/` | Módulo Firmas: `Aplicacion`, `CatalogoCredenciales`, `Certificado`, `Cliente`, `Entidad`, `Estado`, `Tipo`, `Solicitud` (+ Documento, Eclisoft, FirmarSolicitud, PreFirmar, Reintento, Reproceso, WebhookConfirmacionFirma...), `SolicitudDetalle`, `Notificaciones`, `Redireccion`, `UsuarioPortal`. Registro: `FirmasModule` (`AddFirmas`, `MapFirmas`). |
 | `Features/FirmaMasiva/` | Módulo Firma Masiva: `CargaEnvio` (plantilla, entrada, validación de Excel), `Configuracion`, `EntidadFirma`, `Envios` (confirmar, lotes, procesamiento Hangfire, salida). Registro: `FirmaMasivaModule`. |
 | `Features/Varios/` | Utilidades: conversión HTML a PDF. Registro: `VariosModule`. |
@@ -60,8 +60,8 @@ Los endpoints nativos devuelven el DTO directamente (p. ej. `POST solicitud` res
 
 ## Persistencia
 
-- Un único `BddEquisignerContext` con esquema por defecto `Equisigner`. Todos los manejadores obtienen el contexto desde `IFabricaContextoBaseDatos`
-  (`await using var db = await fabrica.CrearDbContextEquisignerAsync()`), lo que permite contextos de vida corta (también en Hangfire) y sustituirlos en pruebas.
+- Un único `BddDocSignerContext` con esquema por defecto `DocSigner`. Todos los manejadores obtienen el contexto desde `IFabricaContextoBaseDatos`
+  (`await using var db = await fabrica.CrearDbContextDocSignerAsync()`), lo que permite contextos de vida corta (también en Hangfire) y sustituirlos en pruebas.
 - Auditoría (`IAuditable`: `FechaCreacion`, `CreadoPor`...) y borrado lógico (`ISoftDelete`: `EsEliminado`...). `CreadoPor` se toma de `IUsuarioActual`
   (hoy `Guid.Empty` porque no hay autenticación).
 - Catálogos con código estable: `Estado`, `Tipo` y `Entidad` tienen una columna `Codigo` única que el negocio referencia mediante `CodigosCatalogo` (p. ej. `CodigosCatalogo.Estados.Firmado`). `CatalogosExtensiones.ObtenerEstadoIdAsync` / `ObtenerTipoIdAsync` resuelven código a `Guid` y lanzan `NotFoundAppException` si falta. `Entidad` y `Aplicacion` tienen además `CodigoIntegracion` (numérico), el identificador con el que los sistemas externos (CRM) los conocen.
@@ -77,7 +77,7 @@ de `pre-firmar` es un worker **externo** a esta API (fuera de alcance).
 ## Módulo Gestión y fachada `/Gestion/*`
 
 `Features/Gestion` (ver [`GESTION.md`](GESTION.md)) aporta el dominio propio del portal interno: `UsuarioEntidad`, `PermisoVisualizacion`, `Grupo`,
-`GrupoEntidad` y `GrupoUsuarioEntidad` (entidades EF registradas en `BddEquisignerContext`), reutilizando `EntidadFirmaEntidad` de Firmas.
+`GrupoEntidad` y `GrupoUsuarioEntidad` (entidades EF registradas en `BddDocSignerContext`), reutilizando `EntidadFirmaEntidad` de Firmas.
 Sus casos de uso siguen la anatomía vertical (manejador + DTO + validador) pero **sin `PuntoEntrada`**: la única superficie HTTP es la fachada
 `GestionFachada` (`MapGestion`), montada en `/Gestion` —**fuera** del grupo `/api`— porque el frontend la consume sin ese prefijo. La fachada solo enlaza
 la petición, invoca un manejador y mapea la respuesta con `Mapeadores` a los DTO del contrato (`ContratoDtos`), serializados con `RespuestasGestion`
@@ -90,15 +90,15 @@ En `Development`, `SembradoDesarrollo` aplica migraciones y siembra datos de eje
 ## Cómo añadir un módulo
 
 1. Crear `Features/<Modulo>/` con la anatomía de arriba (un caso de uso por carpeta).
-2. Añadir entidades (`ISoftDelete`/`IAuditable`) y sus `DbSet`/configuración en `Infrastructure/Persistence/BddEquisignerContext.cs`.
+2. Añadir entidades (`ISoftDelete`/`IAuditable`) y sus `DbSet`/configuración en `Infrastructure/Persistence/BddDocSignerContext.cs`.
 3. Crear `<Modulo>Module` con `Add<Modulo>(this IServiceCollection, IConfiguration)` y `Map<Modulo>(...)` (`GestionModule` es un ejemplo mínimo).
 4. Registrar en `Program.cs` (`builder.Services.AddGestion(builder.Configuration);`) y en `Core/Hosting/EndpointsExtension.cs` (`api.MapFirmas();` para rutas bajo `/api`,
    o `app.MapGestion();` si el módulo debe colgar de otro prefijo).
-5. Generar migración: `dotnet ef migrations add <Nombre> --project src/Equisigner.Api --output-dir Infrastructure/Persistence/Migrations` y revisar el SQL con
-   `dotnet ef migrations script <Anterior> <Nueva> --project src/Equisigner.Api`.
+5. Generar migración: `dotnet ef migrations add <Nombre> --project src/DocSigner.Api --output-dir Infrastructure/Persistence/Migrations` y revisar el SQL con
+   `dotnet ef migrations script <Anterior> <Nueva> --project src/DocSigner.Api`.
 6. Los manejadores se registran solos si terminan en `Manejador`; los validadores, si implementan `AbstractValidator<T>`.
 7. Reutilizar `CodigosCatalogo`, `ConstantesNegocio`, `CatalogosExtensiones`, `IUsuarioActual`, `ValidacionAppException`/`NotFoundAppException`/`ReglaNegocioException`, `ResultadoPaginado` y las pruebas base de
-   `tests/Equisigner.Tests/Infra`.
+   `tests/DocSigner.Tests/Infra`.
 
 ## Habilitar autenticación en el futuro
 
@@ -108,7 +108,7 @@ Se recomienda JWT Bearer con `NameClaimType = "id"` y `MapInboundClaims = false`
 
 ## Pruebas
 
-`tests/Equisigner.Tests` (xUnit): pruebas de contrato de los endpoints de solicitud (crear, rechazar, último estado) y de la validación de cruce de Excel,
+`tests/DocSigner.Tests` (xUnit): pruebas de contrato de los endpoints de solicitud (crear, rechazar, último estado) y de la validación de cruce de Excel,
 unitarias (middleware, paginación, opciones, `IUsuarioActual`) e integración con `WebApplicationFactory<Program>` sobre EF Core InMemory
-(`Infra/EquisignerApiFactory`): catálogos, búsqueda de solicitudes con filtros, listado paginado de lotes, errores, Swagger, rutas y CORS. `tests/Equisigner.Tests/Gestion` cubre Gestión: validadores y reglas (`GestionReglasPruebas`), todos los endpoints `/Gestion/*` con verificación de método, ruta, envoltura y forma JSON (`GestionFachadaApiPruebas`) y un test de contrato que comprueba los 25 endpoints de `CONTRATO_API.md` del frontend (`ContratoGestionPruebas`).
+(`Infra/DocSignerApiFactory`): catálogos, búsqueda de solicitudes con filtros, listado paginado de lotes, errores, Swagger, rutas y CORS. `tests/DocSigner.Tests/Gestion` cubre Gestión: validadores y reglas (`GestionReglasPruebas`), todos los endpoints `/Gestion/*` con verificación de método, ruta, envoltura y forma JSON (`GestionFachadaApiPruebas`) y un test de contrato que comprueba los 25 endpoints de `CONTRATO_API.md` del frontend (`ContratoGestionPruebas`).
 InMemory no valida índices filtrados, restricciones CHECK ni SQL específico de SQL Server.

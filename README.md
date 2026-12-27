@@ -1,6 +1,6 @@
-# Equisigner - Backend
+# DocSigner - Backend
 
-API REST de **Equisigner** (firma electrónica de documentos): solicitudes de firma individuales, maestras y masivas,
+API REST de **DocSigner** (firma electrónica de documentos): solicitudes de firma individuales, maestras y masivas,
 integración con el proveedor de firma Eclisoft, notificaciones por correo, redirecciones/webhooks hacia sistemas satélite,
 y carga masiva de firmas desde Excel.
 
@@ -13,9 +13,9 @@ y carga masiva de firmas desde Excel.
 ## Estructura
 
 ```
-Equisigner.slnx
-src/Equisigner.Api/          API (Program.cs, Core, Infrastructure, Features)
-tests/Equisigner.Tests/      Pruebas xUnit (unitarias + integración con WebApplicationFactory)
+DocSigner.slnx
+src/DocSigner.Api/          API (Program.cs, Core, Infrastructure, Features)
+tests/DocSigner.Tests/      Pruebas xUnit (unitarias + integración con WebApplicationFactory)
 docs/                        Documentación (arquitectura, dependencias externas, funcionalidades, decisiones, notas de módulo)
 .config/dotnet-tools.json    Herramienta local dotnet-ef
 ```
@@ -35,8 +35,8 @@ contraseñas en el repositorio.
 Desarrollo local con user-secrets:
 
 ```powershell
-cd src/Equisigner.Api
-dotnet user-secrets set "ConnectionStrings:WebApiDatabase" "Server=localhost;Database=Equisigner;User Id=...;Password=...;TrustServerCertificate=True"
+cd src/DocSigner.Api
+dotnet user-secrets set "ConnectionStrings:WebApiDatabase" "Server=localhost;Database=DocSigner;User Id=...;Password=...;TrustServerCertificate=True"
 ```
 
 En QA/producción use variables de entorno con doble guion bajo (`ConnectionStrings__WebApiDatabase`, `AlmacenDocumentos__RutaRaiz`, ...)
@@ -48,32 +48,32 @@ y Hangfire usa almacenamiento en memoria, por lo que la API arranca sin ningún 
 ## Ejecutar
 
 ```powershell
-dotnet run --project src/Equisigner.Api --launch-profile http     # http://localhost:5264, abre /swagger
+dotnet run --project src/DocSigner.Api --launch-profile http     # http://localhost:5264, abre /swagger
 ```
 
 ### Desarrollo con el frontend (`/Gestion`)
 
-El frontend (`equisigner---frontend`) apunta a `https://localhost:7164/Gestion`. El perfil `https` de `launchSettings.json` publica `https://localhost:7164` y
+El frontend (`docsigner---frontend`) apunta a `https://localhost:7164/Gestion`. El perfil `https` de `launchSettings.json` publica `https://localhost:7164` y
 `http://localhost:5264`; CORS permite `http://localhost:4200` en Development (`Cors:OrigenesPermitidos` en `appsettings.Development.json`).
 
 ```powershell
 dotnet dev-certs https --trust                                        # una vez, para el certificado de desarrollo
-dotnet run --project src/Equisigner.Api --launch-profile https
+dotnet run --project src/DocSigner.Api --launch-profile https
 ```
 
-En `Development`, al arrancar la API aplica las migraciones a `ConnectionStrings:WebApiDatabase` (por defecto SQL Server LocalDB `(localdb)\MSSQLLocalDB`, base `Equisigner`)
-y siembra datos de ejemplo de forma idempotente (sección `Desarrollo`): el usuario administrador **`admin@equisigner.example`** (el que usa el frontend por defecto), catálogos
+En `Development`, al arrancar la API aplica las migraciones a `ConnectionStrings:WebApiDatabase` (por defecto SQL Server LocalDB `(localdb)\MSSQLLocalDB`, base `DocSigner`)
+y siembra datos de ejemplo de forma idempotente (sección `Desarrollo`): el usuario administrador **`admin@docsigner.example`** (el que usa el frontend por defecto), catálogos
 base (estados y tipos) y 12 solicitudes de ejemplo con un PDF cada una. Para usar otra base: `dotnet user-secrets set "ConnectionStrings:WebApiDatabase" "..."`. Esto solo ocurre en Development;
 en otros entornos `Desarrollo:AplicarMigraciones` y `Desarrollo:Sembrar` son `false`. Si la base no está disponible, la API lo registra y arranca igualmente (sin datos). Detalle en [`docs/GESTION.md`](docs/GESTION.md).
 
 - Swagger UI: `/swagger` (se desactiva con `Swagger:Habilitado=false`).
 - Salud: `GET /health`.
 - Las credenciales de integraciones externas (Eclisoft, gestor documental, correo SMTP, colas, CRM...) **no** están en appsettings: se administran en la tabla
-  `Equisigner.CatalogoCredencial` vía `/api/equisigner/catalogo-credencial`.
+  `DocSigner.CatalogoCredencial` vía `/api/docsigner/catalogo-credencial`.
 
 ## Contrato HTTP
 
-- Los endpoints de `/api/equisigner/*` devuelven el DTO directamente (sin sobre). Todos los identificadores de catálogo (`estadoId`, `tipoId`, `entidadId`, `subEntidadId`, `aplicacionId`) son `Guid`.
+- Los endpoints de `/api/docsigner/*` devuelven el DTO directamente (sin sobre). Todos los identificadores de catálogo (`estadoId`, `tipoId`, `entidadId`, `subEntidadId`, `aplicacionId`) son `Guid`.
 - Los errores de validación o de negocio salen como `{ "mensaje": "...", "errores": [...]? }` con HTTP 400 (validación/regla de negocio), 404 (no existe) o 503 (firma en curso); lo traduce `ManejadorErroresMiddleware`.
 - La fachada `/Gestion/*` conserva la envoltura `{ datos, codigo, mensaje }` que consume el frontend (ver [`docs/GESTION.md`](docs/GESTION.md)).
 - Los catálogos `Estado`, `Tipo` y `Entidad` se referencian en el código por su `Codigo` estable (`CodigosCatalogo`), no por números ni por `Guid`.
@@ -86,23 +86,23 @@ dotnet test            # no requieren SQL Server ni servicios externos (EF Core 
 
 ## Migraciones de base de datos (EF Core)
 
-Migraciones (en `src/Equisigner.Api/Infrastructure/Persistence/Migrations`):
+Migraciones (en `src/DocSigner.Api/Infrastructure/Persistence/Migrations`):
 
 | Migración | Contenido |
 |---|---|
-| `Inicial` | Esquema `Equisigner` completo: 25 tablas con sus claves, índices y relaciones. Solo siembra los datos imprescindibles: los 12 estados y 2 tipos de solicitud (con id fijo) y los 2 permisos de visualización. El resto de tablas nace vacío. |
+| `Inicial` | Esquema `DocSigner` completo: 25 tablas con sus claves, índices y relaciones. Solo siembra los datos imprescindibles: los 12 estados y 2 tipos de solicitud (con id fijo) y los 2 permisos de visualización. El resto de tablas nace vacío. |
 
 ```powershell
 dotnet tool restore
 # aplicar a la base configurada en ConnectionStrings:WebApiDatabase
-dotnet ef database update --project src/Equisigner.Api
+dotnet ef database update --project src/DocSigner.Api
 # crear una migración nueva
-dotnet ef migrations add NombreMigracion --project src/Equisigner.Api --output-dir Infrastructure/Persistence/Migrations
+dotnet ef migrations add NombreMigracion --project src/DocSigner.Api --output-dir Infrastructure/Persistence/Migrations
 # script SQL idempotente para DBA
-dotnet ef migrations script --idempotent --project src/Equisigner.Api -o equisigner.sql
+dotnet ef migrations script --idempotent --project src/DocSigner.Api -o docsigner.sql
 ```
 
-La fábrica de tiempo de diseño toma la cadena de `ConnectionStrings:WebApiDatabase` o de la variable `EQUISIGNER_DESIGN_CONNECTION`.
+La fábrica de tiempo de diseño toma la cadena de `ConnectionStrings:WebApiDatabase` o de la variable `DOCSIGNER_DESIGN_CONNECTION`.
 Decisiones de esquema en [`docs/DECISIONES.md`](docs/DECISIONES.md) (D-06).
 
 ## Documentación

@@ -1,4 +1,4 @@
-# Módulo Entidad (Equisigner)
+# Módulo Entidad (DocSigner)
 
 Configuración de entidad de firma (tipo de documento o proceso: textos, parámetros de firma electrónica, vigencia). Módulo de **solo lectura** desde la API.
 Las entidades con reglas de negocio propias (fianzas, finiquito, pólizas, rol de pago...) se identifican por su **`Codigo`** (`CodigosCatalogo.Entidades`);
@@ -8,7 +8,7 @@ La asignación de entidades a grupos y las entidades permitidas por usuario pert
 
 ## Endpoints
 
-### `GET /api/equisigner/entidad`
+### `GET /api/docsigner/entidad`
 
 Retorna todas las configuraciones de entidad de firma activas (`EsEliminado = false`), incluyendo la `Aplicacion` relacionada.
 Sin autenticación por ahora (ver `docs/DECISIONES.md`).
@@ -30,14 +30,14 @@ Sin autenticación por ahora (ver `docs/DECISIONES.md`).
     "tipoDocumentoEnvio": 1,
     "posicionFirma": "1,1",
     "aplicacionId": "00000000-0000-0000-0000-000000000000",
-    "aplicacionDescripcion": "portal de administracion de Equisigner"
+    "aplicacionDescripcion": "portal de administracion de DocSigner"
   }
 ]
 ```
 
 ## Modelo de datos
 
-- **`EntidadFirmaEntidad`** (`[Equisigner].[Entidad]`): `Id` (Guid), `Codigo` (único cuando no es nulo, máx. 50), `CodigoIntegracion` (numérico, identificador con el
+- **`EntidadFirmaEntidad`** (`[DocSigner].[Entidad]`): `Id` (Guid), `Codigo` (único cuando no es nulo, máx. 50), `CodigoIntegracion` (numérico, identificador con el
   que los sistemas externos conocen la entidad; nulo si no se integra), `Descripcion`, `Otp` (int?), `TextoContenido`, `TextoAceptacion`, `TextoRechazo`,
   `TextoRecordatorio`, `TextoExpirado` (texto libre), `MesesVigencia`, `Clase`, `SubClase`, `TipoDocumento` (`[MaxLength(250)]`), `SubirGestorDocumental`,
   `TramaSubidaGestorDocumental`, `TramaDescargaGestorDocumental` (texto libre), `TipoDocumentoEnvio`, `PosicionFirma` (`[MaxLength(50)]`),

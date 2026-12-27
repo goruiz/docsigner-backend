@@ -1,0 +1,134 @@
+using DocSigner.Core.Utilitarios;
+using DocSigner.Features.Firmas.Entidad.ObtenerTodosEntidades;
+using DocSigner.Features.Firmas.Estado.ObtenerTodosEstados;
+using DocSigner.Features.Firmas.Solicitud.BuscarSolicitudes;
+using DocSigner.Features.Firmas.Solicitud.BuscarSolicitudUnicaSinDocumento;
+using DocSigner.Features.Gestion.Entidades.BuscarEntidadesNoAsignadasPorGrupo;
+using DocSigner.Features.Gestion.Entidades.BuscarEntidadesPorGrupo;
+using DocSigner.Features.Gestion.Grupos;
+using DocSigner.Features.Gestion.Grupos.ActualizarGrupo;
+using DocSigner.Features.Gestion.Grupos.BuscarGrupos;
+using DocSigner.Features.Gestion.Grupos.CrearGrupo;
+using DocSigner.Features.Gestion.Solicitudes.ConsultarSolicitudes;
+using DocSigner.Features.Gestion.UsuariosEntidad;
+using DocSigner.Features.Gestion.UsuariosEntidad.ActualizarUsuarioEntidad;
+using DocSigner.Features.Gestion.UsuariosEntidad.BuscarUsuariosEntidad;
+using DocSigner.Features.Gestion.UsuariosEntidad.BuscarUsuariosNoAsignadosPorGrupo;
+using DocSigner.Features.Gestion.UsuariosEntidad.BuscarUsuariosPorGrupo;
+using DocSigner.Features.Gestion.UsuariosEntidad.CrearUsuarioEntidad;
+using DocSigner.Features.Gestion.UsuariosEntidad.ObtenerPermisosPorEmail;
+
+namespace DocSigner.Features.Gestion.Fachada;
+
+/// <summary>
+/// Mapeadores entre los DTO de los casos de uso (Firmas y Gestión) y el contrato del frontend. No contienen lógica de negocio:
+/// solo renombran, aplanan y rellenan los valores por defecto que el contrato exige (cadenas vacías, ceros).
+/// </summary>
+public static class Mapeadores
+{
+    // ---- Peticiones: contrato -> caso de uso ----
+
+    public static ConsultarSolicitudesSolicitudDto Aplicar(this SolicitudFiltrosContrato c) => new()
+    {
+        Pagina = c.Page,
+        TamanoPagina = c.PageSize,
+        Identificacion = c.Identificacion,
+        SolicitudId = c.SolicitudId,
+        EstadoId = c.EstadoId,
+        EntidadId = c.EntidadId,
+        TipoId = c.TipoId,
+        FechaInicio = c.FechaInicio,
+        FechaFin = c.FechaFin,
+        UsuarioEntidadId = c.UsuarioEntidadId,
+        UsuarioEntidadEmail = c.UsuarioEntidadEmail
+    };
+
+    public static BuscarUsuariosEntidadSolicitudDto Aplicar(this UsuarioFiltrosContrato c) => new()
+    {
+        Pagina = c.Page, TamanoPagina = c.PageSize, Nombres = c.Nombres, Apellidos = c.Apellidos, Email = c.Email, EstaActivo = c.EstaActivo
+    };
+
+    public static BuscarGruposSolicitudDto Aplicar(this GrupoFiltrosContrato c) => new()
+    {
+        Pagina = c.Page, TamanoPagina = c.PageSize, NombreGrupo = c.NombreGrupo, EstaActivo = c.EstaActivo
+    };
+
+    public static CrearUsuarioEntidadSolicitudDto Aplicar(this UsuarioCrearContrato c) => new()
+    {
+        Nombres = c.Nombres, Apellidos = c.Apellidos, Email = c.Email, PermisoVisualizacionId = c.PermisoVisualizacionId, EstaActivo = c.EstaActivo
+    };
+
+    public static ActualizarUsuarioEntidadSolicitudDto Aplicar(this UsuarioActualizarContrato c) => new()
+    {
+        Id = c.Id, Nombres = c.Nombres, Apellidos = c.Apellidos, Email = c.Email,
+        PermisoVisualizacionId = c.PermisoVisualizacionId, EstaActivo = c.EstaActivo
+    };
+
+    public static CrearGrupoSolicitudDto Aplicar(this GrupoCrearContrato c) => new() { NombreGrupo = c.NombreGrupo };
+
+    public static ActualizarGrupoSolicitudDto Aplicar(this GrupoActualizarContrato c) => new()
+    {
+        Id = c.Id, NombreGrupo = c.NombreGrupo, EstaActivo = c.EstaActivo
+    };
+
+    public static GrupoEntidadSolicitudDto Aplicar(this GrupoEntidadContrato c) => new() { GrupoId = c.GrupoId, EntidadId = c.EntidadId };
+
+    public static GrupoUsuarioSolicitudDto Aplicar(this GrupoUsuarioContrato c) => new() { GrupoId = c.GrupoId, EntidadUsuarioId = c.EntidadUsuarioId };
+
+    // ---- Respuestas: caso de uso -> contrato ----
+
+    public static PaginaGestion<TContrato> APagina<TOrigen, TContrato>(this ResultadoPaginado<TOrigen> r, Func<TOrigen, TContrato> mapa) =>
+        new(r.Total, r.Pagina, r.TamanoPagina, r.Elementos.Select(mapa).ToList());
+
+    /// <summary>Catálogo de estados ordenado por descripción.</summary>
+    public static List<CatalogoContrato> ACatalogo(this IEnumerable<ObtenerTodosEstadosRespuestaDto> estados) =>
+        estados.OrderBy(e => e.Descripcion).Select(e => new CatalogoContrato(e.Id, e.Descripcion)).ToList();
+
+    /// <summary>Catálogo de entidades ordenado por descripción.</summary>
+    public static List<CatalogoContrato> ACatalogo(this IEnumerable<ObtenerTodosEntidadesRespuestaDto> entidades) =>
+        entidades.OrderBy(e => e.Descripcion).Select(e => new CatalogoContrato(e.Id, e.Descripcion)).ToList();
+
+    public static SolicitudItemContrato AItem(this BuscarSolicitudesPaginadoRespuestaDto s) => new(
+        s.Id.ToString(),
+        new SolicitudContrato(
+            s.Id.ToString(), s.Codigo ?? "", s.Identificacion ?? "", s.Celular ?? "", s.Email ?? "", s.Usuario ?? "",
+            s.FechaIngreso, s.FechaVigencia, s.IngresoGestorDocumental ?? 0, s.SignUuid ?? "", s.DocId ?? "",
+            s.UrlFirma ?? "", s.MotivoRechazo ?? "", s.SolicitudValida ?? 0,
+            new CatalogoContrato(s.EstadoId, s.EstadoDescripcion ?? ""),
+            new CatalogoContrato(s.EntidadId, s.EntidadDescripcion ?? ""),
+            s.TipoId is { } tipoId ? new CatalogoContrato(tipoId, s.TipoDescripcion ?? "") : null,
+            s.Detalles.Select(d => new SolicitudDetalleContrato(
+                d.Id.ToString(), d.Orden ?? 0, d.Email ?? "",
+                new CatalogoContrato(d.EstadoId ?? Guid.Empty, d.EstadoDescripcion ?? ""))).ToList()));
+
+    public static SolicitudBasicaContrato ABasica(this BuscarSolicitudUnicaSinDocumentoRespuestaDto s)
+    {
+        return new SolicitudBasicaContrato(
+            s.IdDependiente.ToString(),
+            new SolicitudBasicaDetalleContrato(
+                s.Id.ToString(),
+                new CatalogoContrato(s.Estado?.Id ?? Guid.Empty, s.Estado?.Descripcion ?? ""),
+                new CatalogoContrato(s.Entidad?.Id ?? Guid.Empty, s.Entidad?.Descripcion ?? ""),
+                s.Email ?? "", s.Celular ?? "", s.FechaIngreso, s.UrlFirma ?? "",
+                new Dictionary<string, string>()));
+    }
+
+    public static PermisosUsuarioContrato AContrato(this PermisosPorEmailRespuestaDto p) =>
+        new(p.UsuarioId, p.Email, new PermisoContrato(p.Permiso.Id, p.Permiso.Descripcion));
+
+    public static PermisoContrato AContrato(this PermisoVisualizacionRespuestaDto p) => new(p.Id, p.Descripcion);
+
+    public static UsuarioEntidadContrato AContrato(this UsuarioEntidadRespuestaDto u) => new(
+        u.Id, u.Nombres, u.Apellidos, u.Email, u.PermisoVisualizacionId, u.PermisoVisualizacion.AContrato(), u.EstaActivo);
+
+    public static UsuarioDeGrupoContrato AContrato(this UsuarioDeGrupoRespuestaDto u) =>
+        new(u.UsuarioId, u.Nombres, u.Apellidos, u.Email, u.ConexionActiva);
+
+    public static UsuarioNoAsignadoContrato AContrato(this UsuarioNoAsignadoRespuestaDto u) => new(u.Id, u.Nombres, u.Apellidos, u.Email);
+
+    public static GrupoContrato AContrato(this GrupoRespuestaDto g) => new(g.Id, g.NombreGrupo, g.EstaActivo);
+
+    public static EntidadDeGrupoContrato AContrato(this EntidadDeGrupoRespuestaDto e) => new(e.EntidadId, e.Descripcion, e.ConexionActiva);
+
+    public static CatalogoContrato AContrato(this EntidadNoAsignadaRespuestaDto e) => new(e.Id, e.Descripcion);
+}

@@ -4,20 +4,20 @@
 
 Este módulo implementa el paso ④ del asistente de Firma Masiva: confirmar el envío de una carga ya validada en el paso ②, procesarla en segundo plano y consultar el lote resultante.
 
-Al confirmar se guarda un **lote** con una fila de detalle por cada fila `Listo` de la carga, en estado `EnCola`, y se encola su procesamiento en Hangfire. El trabajo crea una solicitud de EquiSigner por fila, que envía el correo de firma al destinatario (ver [Procesamiento](#procesamiento)).
+Al confirmar se guarda un **lote** con una fila de detalle por cada fila `Listo` de la carga, en estado `EnCola`, y se encola su procesamiento en Hangfire. El trabajo crea una solicitud de DocSigner por fila, que envía el correo de firma al destinatario (ver [Procesamiento](#procesamiento)).
 
 Los identificadores `Guid` del backend corresponden al tipo `Guid` del frontend y no deben representarse como `string` genérico ni como números.
 
 ## Tablas
 
-### `Equisigner.LoteFirmaMasiva`
+### `DocSigner.LoteFirmaMasiva`
 
 Implementa auditoría (`FechaCreacion`, `CreadoPor`, `FechaModificacion`, `ModificadoPor`) y borrado lógico (`EsEliminado`, `FechaEliminacion`, `EliminadoPor`).
 
 | Columna | Tipo | Detalle |
 |---|---|---|
 | `Id` | `uniqueidentifier` | PK |
-| `EntidadId` | `uniqueidentifier` | FK a `Equisigner.Entidad` (`Restrict`) |
+| `EntidadId` | `uniqueidentifier` | FK a `DocSigner.Entidad` (`Restrict`) |
 | `Descripcion` | `nvarchar(100)` | Período o descripción ingresada en el paso ① |
 | `NombreArchivoExcel` | `nvarchar(260)` | Nombre del Excel confirmado |
 | `RutaEntrada` | `nvarchar(500)` | Ruta de entrada relativa vigente al confirmar |
@@ -31,7 +31,7 @@ Implementa auditoría (`FechaCreacion`, `CreadoPor`, `FechaModificacion`, `Modif
 
 `CreadoPor` guarda el Guid del claim `sub` (o `ClaimTypes.NameIdentifier`), o `Guid.Empty` si no viene.
 
-### `Equisigner.LoteFirmaMasivaDetalle`
+### `DocSigner.LoteFirmaMasivaDetalle`
 
 Implementa solo auditoría.
 
@@ -48,7 +48,7 @@ Implementa solo auditoría.
 | `Codigo` | `nvarchar(100)` | Opcional |
 | `ArchivoPdf` | `nvarchar(260)` | Nombre del PDF en la carpeta de entrada |
 | `Estado` | `nvarchar(20)` | `Pendiente`, `Enviado`, `Error` |
-| `SolicitudId` | `uniqueidentifier` | Solicitud original creada en EquiSigner. **Sin FK**: `Equisigner.Solicitud` la administra el módulo Firmas |
+| `SolicitudId` | `uniqueidentifier` | Solicitud original creada en DocSigner. **Sin FK**: `DocSigner.Solicitud` la administra el módulo Firmas |
 | `Error` | `nvarchar(1000)` | Mensaje del último error de envío |
 | `Intentos` | `int` | |
 | `FechaEnvio` | `datetime2` | |
@@ -63,7 +63,7 @@ Implementa solo auditoría.
 | `UX_LoteFirmaMasivaDetalle_LoteFila` | `LoteFirmaMasivaDetalle` | `LoteId`, `FilaExcel` | Único |
 | `IX_LoteFirmaMasivaDetalle_SolicitudId` | `LoteFirmaMasivaDetalle` | `SolicitudId` | |
 
-Los estados se guardan como texto (`HasConversion<string>()`). La configuración está en el bloque `// FirmaMasiva` de `Infrastructure/Persistence/BddEquisignerContext.cs`.
+Los estados se guardan como texto (`HasConversion<string>()`). La configuración está en el bloque `// FirmaMasiva` de `Infrastructure/Persistence/BddDocSignerContext.cs`.
 
 ## Endpoints
 
@@ -101,7 +101,7 @@ Flujo:
 
 1. Valida los campos del formulario.
 2. **Idempotencia:** si ya existe un lote con esa `ClaveIdempotencia`, devuelve ese lote con la misma respuesta y no crea nada. Protege del reintento automático del interceptor del front. Si dos peticiones con la misma clave llegan a la vez, la que pierde contra el índice único vuelve a leer y devuelve el lote de la otra.
-3. La entidad debe existir, no estar eliminada y tener configuración de Firma Masiva; EquiSigner crea las solicitudes con su `EntidadId` (Guid).
+3. La entidad debe existir, no estar eliminada y tener configuración de Firma Masiva; DocSigner crea las solicitudes con su `EntidadId` (Guid).
 4. **Revalidación:** vuelve a ejecutar `ValidarCargaFirmaMasivaManejador` con el Excel y la carpeta actuales y toma las filas `Listo`. Si son 0, o si la cantidad no coincide con `ListosEsperados`, rechaza la confirmación para que el usuario vuelva a validar.
 5. **Bloqueo por entidad:** si la entidad ya tiene un lote con `EnProceso = 1` no eliminado, rechaza la confirmación. El índice único filtrado `UX_LoteFirmaMasiva_EntidadEnProceso` lo garantiza también en la base cuando dos confirmaciones llegan a la vez.
 6. Guarda en una transacción el lote (`EnCola`, `EnProceso = 1`, `Enviados = 0`, `Errores = 0`) y un detalle `Pendiente` por cada fila `Listo`.
@@ -159,7 +159,7 @@ Respuesta `200 OK`, con el mismo formato (`totalRecords`, `data`) que los demás
       "totalDocumentos": 2,
       "enviados": 1,
       "errores": 1,
-      "usuarioEmail": "usuario@equinoccial.com",
+      "usuarioEmail": "usuario@ejemplo.com",
       "fechaCreacion": "2026-11-25T09:34:53.1784793",
       "fechaInicioProceso": "2026-11-25T09:34:54.5268187",
       "fechaFinProceso": "2026-11-25T09:35:04.2198",
@@ -201,7 +201,7 @@ Respuesta `200 OK` (detalles ordenados por `filaExcel`). Ejemplo de un lote proc
   "totalDocumentos": 2,
   "enviados": 1,
   "errores": 1,
-  "usuarioEmail": "usuario@equinoccial.com",
+  "usuarioEmail": "usuario@ejemplo.com",
   "fechaCreacion": "2026-11-25T09:34:53.1784793",
   "fechaInicioProceso": "2026-11-25T09:34:54.5268187",
   "fechaFinProceso": "2026-11-25T09:35:04.2198",
@@ -254,9 +254,9 @@ Campos de estado de firma (ver [Seguimiento del estado de firma](#seguimiento-de
 | Detalle | `copiadoSalida` | `true` si el PDF firmado ya se copió a la carpeta de salida (siempre presente) |
 | Detalle | `fechaCopiadoSalida` | Cuándo se copió; no aparece mientras no se haya copiado |
 | Detalle | `estadoFirma` | Enum `EstadoFirmaDetalle` (siempre presente) |
-| Detalle | `descripcionEstadoFirma` | `Descripcion` de `Equisigner.Estado` de la última solicitud. Útil sobre todo para `Otro` |
+| Detalle | `descripcionEstadoFirma` | `Descripcion` de `DocSigner.Estado` de la última solicitud. Útil sobre todo para `Otro` |
 | Detalle | `fechaEstadoFirma` | `FechaIngreso` de la última solicitud; solo en `Firmado`, `Rechazado` y `Otro` |
-| Detalle | `motivoRechazo` | Solo en `Rechazado` (si EquiSigner lo registró) |
+| Detalle | `motivoRechazo` | Solo en `Rechazado` (si DocSigner lo registró) |
 | Detalle | `fechaVigencia` | `FechaVigencia` de la solicitud original |
 
 Las filas `SinSolicitud` no cuentan en ningún conteo.
@@ -294,7 +294,7 @@ El usuario de las solicitudes es `UsuarioEmail` del lote. `CrearSolicitudManejad
 
 Una fila que ya tiene `SolicitudId` se marca `Enviado` sin volver a crear la solicitud. Junto con el estado del lote (un lote terminado no se vuelve a procesar), evita solicitudes duplicadas si el trabajo se ejecuta dos veces.
 
-Límite conocido: si EquiSigner crea la solicitud pero falla el guardado del `SolicitudId` (la base deja de responder justo en ese momento), la fila queda `Pendiente` y una reanudación volvería a crear la solicitud.
+Límite conocido: si DocSigner crea la solicitud pero falla el guardado del `SolicitudId` (la base deja de responder justo en ese momento), la fila queda `Pendiente` y una reanudación volvería a crear la solicitud.
 
 ### Carpeta `_PROCESADOS`
 
@@ -308,13 +308,13 @@ Después de enviar una fila, su PDF se **mueve** a `{carpetaEntrada}/_PROCESADOS
 
 ## Seguimiento del estado de firma
 
-El estado de firma de cada fila se **calcula al leer** desde las tablas de EquiSigner. No se guarda nada nuevo en las tablas de Firma Masiva y **no requiere migración**. Lo resuelve `Seguimiento/ConsultaEstadoFirmaFirmaMasiva` (solo lectura, `AsNoTracking`), usado por el detalle y por el listado.
+El estado de firma de cada fila se **calcula al leer** desde las tablas de DocSigner. No se guarda nada nuevo en las tablas de Firma Masiva y **no requiere migración**. Lo resuelve `Seguimiento/ConsultaEstadoFirmaFirmaMasiva` (solo lectura, `AsNoTracking`), usado por el detalle y por el listado.
 
 ### Regla de la última solicitud
 
-EquiSigner no actualiza la solicitud original (`Id = X`, `IdDependiente = X`, estado Guardado). Al pre-firmar marca `SolicitudValida = 1` en esa fila; al firmar o rechazar **inserta una fila nueva** con `IdDependiente = X` (estado Firmado o Rechazado, `FechaIngreso` = fecha del evento, y `MotivoRechazo` en el rechazo).
+DocSigner no actualiza la solicitud original (`Id = X`, `IdDependiente = X`, estado Guardado). Al pre-firmar marca `SolicitudValida = 1` en esa fila; al firmar o rechazar **inserta una fila nueva** con `IdDependiente = X` (estado Firmado o Rechazado, `FechaIngreso` = fecha del evento, y `MotivoRechazo` en el rechazo).
 
-El estado vigente de una fila del lote es el de la **última** `Equisigner.Solicitud` con `IdDependiente = detalle.SolicitudId`, ordenada por `FechaIngreso` descendente y por `Id` para desempatar. Los estados se comparan con `CodigosCatalogo.Estados` sobre `Estado.Codigo`.
+El estado vigente de una fila del lote es el de la **última** `DocSigner.Solicitud` con `IdDependiente = detalle.SolicitudId`, ordenada por `FechaIngreso` descendente y por `Id` para desempatar. Los estados se comparan con `CodigosCatalogo.Estados` sobre `Estado.Codigo`.
 
 ### Estados (`EstadoFirmaDetalle`)
 
@@ -326,17 +326,17 @@ El estado vigente de una fila del lote es el de la **última** `Equisigner.Solic
 | `Firmado` | Última solicitud en Firmado |
 | `Rechazado` | Última solicitud en Rechazado |
 | `Vencido` | Última solicitud en Guardado, `SolicitudValida` distinto de 1 y `FechaVigencia < ahora` |
-| `Otro` | Cualquier otro estado (Cancelado, Fallido, Expirado…); `descripcionEstadoFirma` trae su descripción. También si la fila tiene `SolicitudId` pero no existe ninguna solicitud con ese `IdDependiente` (`descripcionEstadoFirma` = "Solicitud no encontrada en EquiSigner") |
+| `Otro` | Cualquier otro estado (Cancelado, Fallido, Expirado…); `descripcionEstadoFirma` trae su descripción. También si la fila tiene `SolicitudId` pero no existe ninguna solicitud con ese `IdDependiente` (`descripcionEstadoFirma` = "Solicitud no encontrada en DocSigner") |
 
 ### Consulta
 
 Una sola consulta SQL por llamada (una para el lote en el detalle; una para todos los lotes de la página en el listado). Por cada fila con `SolicitudId` usa `OUTER APPLY (SELECT TOP(1) ... WHERE IdDependiente = SolicitudId ORDER BY FechaIngreso DESC, Id DESC)` con el join a `Estado`, y una subconsulta por PK para la `FechaVigencia` de la solicitud original. No lee `Documento` ni contenido de PDFs.
 
-`Equisigner.Solicitud` no tiene índice sobre `IdDependiente` (revisado en dev). Con volumen de producción conviene crearlo (lo administra el módulo Firmas):
+`DocSigner.Solicitud` no tiene índice sobre `IdDependiente` (revisado en dev). Con volumen de producción conviene crearlo (lo administra el módulo Firmas):
 
 ```sql
 CREATE NONCLUSTERED INDEX IX_Solicitud_IdDependiente
-    ON Equisigner.Solicitud (IdDependiente, FechaIngreso DESC, Id DESC)
+    ON DocSigner.Solicitud (IdDependiente, FechaIngreso DESC, Id DESC)
     INCLUDE (EstadoId, SolicitudValida, FechaVigencia);
 ```
 
@@ -346,7 +346,7 @@ Cuando el destinatario firma, el PDF firmado se copia a la carpeta OUT del tipo 
 
 ### Disparo: observador de firma
 
-`POST /api/equisigner/solicitud/firmar` (`FirmarSolicitudManejador`, módulo Firmas) notifica a los `IObservadorSolicitudFirmada` registrados después de firmar, y también en la salida temprana cuando la solicitud ya estaba firmada (`EsReintento = true`). Firma Masiva lo implementa en `Salida/ObservadorSalidaFirmaMasiva` (registrado en `ServiciosExtension.cs`). El manejador de firma no conoce Firma Masiva: ejecuta cada observador aislado, con `CancellationToken.None`, y si falla solo registra el error; la firma no se ve afectada. Ver la sección del punto de extensión en `src/Equisigner.Api/Features/Firmas/Solicitud/SolicitudImplementacion.md`.
+`POST /api/docsigner/solicitud/firmar` (`FirmarSolicitudManejador`, módulo Firmas) notifica a los `IObservadorSolicitudFirmada` registrados después de firmar, y también en la salida temprana cuando la solicitud ya estaba firmada (`EsReintento = true`). Firma Masiva lo implementa en `Salida/ObservadorSalidaFirmaMasiva` (registrado en `ServiciosExtension.cs`). El manejador de firma no conoce Firma Masiva: ejecuta cada observador aislado, con `CancellationToken.None`, y si falla solo registra el error; la firma no se ve afectada. Ver la sección del punto de extensión en `src/DocSigner.Api/Features/Firmas/Solicitud/SolicitudImplementacion.md`.
 
 ### Flujo del observador
 
@@ -379,17 +379,17 @@ Cuando el destinatario firma, el PDF firmado se copia a la carpeta OUT del tipo 
 
 ### Reintento manual de una copia fallida
 
-No hay un trabajo de respaldo que reintente las copias (decisión tomada). Si una copia falló (por ejemplo, la carpeta no era accesible), se reintenta **volviendo a llamar a `POST /api/equisigner/solicitud/firmar` con los mismos datos**: como la solicitud ya está firmada, el manejador entra por la salida temprana, no vuelve a firmar y notifica al observador, que copia solo si `CopiadoSalida = 0`.
+No hay un trabajo de respaldo que reintente las copias (decisión tomada). Si una copia falló (por ejemplo, la carpeta no era accesible), se reintenta **volviendo a llamar a `POST /api/docsigner/solicitud/firmar` con los mismos datos**: como la solicitud ya está firmada, el manejador entra por la salida temprana, no vuelve a firmar y notifica al observador, que copia solo si `CopiadoSalida = 0`.
 
 Filas firmadas que no se copiaron (solo lectura):
 
 ```sql
 SELECT l.Id AS LoteId, l.Descripcion, d.FilaExcel, d.ArchivoPdf, d.SolicitudId
-FROM Equisigner.LoteFirmaMasivaDetalle d
-JOIN Equisigner.LoteFirmaMasiva l ON l.Id = d.LoteId
-JOIN Equisigner.ConfiguracionFirmaMasiva c ON c.EntidadId = l.EntidadId AND c.EsEliminado = 0
+FROM DocSigner.LoteFirmaMasivaDetalle d
+JOIN DocSigner.LoteFirmaMasiva l ON l.Id = d.LoteId
+JOIN DocSigner.ConfiguracionFirmaMasiva c ON c.EntidadId = l.EntidadId AND c.EsEliminado = 0
 WHERE l.EsEliminado = 0 AND c.GuardarFirmadosEnSalida = 1 AND d.CopiadoSalida = 0
-  AND EXISTS (SELECT 1 FROM Equisigner.Solicitud s JOIN Equisigner.Estado e ON e.Id = s.EstadoId
+  AND EXISTS (SELECT 1 FROM DocSigner.Solicitud s JOIN DocSigner.Estado e ON e.Id = s.EstadoId
               WHERE s.IdDependiente = d.SolicitudId AND e.Codigo = 'FIRMADO');
 ```
 

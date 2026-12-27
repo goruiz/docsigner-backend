@@ -24,7 +24,7 @@ Firmas, **los casos de uso de Gestión no tienen `PuntoEntrada` propio**: la ún
 
 ## Esquema (migración `Inicial`)
 
-Esquema `Equisigner`. Son las cinco tablas del módulo.
+Esquema `DocSigner`. Son las cinco tablas del módulo.
 
 | Tabla | Columnas | Restricciones |
 |---|---|---|
@@ -94,7 +94,7 @@ El test `ContratoGestionPruebas` valida que estas 25 rutas existen con su verbo 
 3. Si llegan `UsuarioEntidadId`/`UsuarioEntidadEmail` calcula las entidades permitidas (`ObtenerEntidadesPermitidasPorUsuarioManejador`): las entidades
    con asignación activa en los grupos activos y no eliminados a los que el usuario pertenece con asignación activa. Si el usuario es administrador no hay
    restricción; si no existe, está inactivo/eliminado o id y correo no coinciden, el resultado es vacío.
-4. Delega en `BuscarSolicitudesManejador.EjecutarPaginadoAsync` (nuevo, parámetros opcionales; `EjecutarAsync` y su endpoint `/api/equisigner/solicitud`
+4. Delega en `BuscarSolicitudesManejador.EjecutarPaginadoAsync` (nuevo, parámetros opcionales; `EjecutarAsync` y su endpoint `/api/docsigner/solicitud`
    no cambian): conteo y `Skip/Take` en base de datos, orden `FechaIngreso` descendente y `Id` para un orden estable. Un solo viaje adicional carga los
    firmantes (`detalles`) de la página.
 5. `solicitudId` (texto) filtra por "el Guid contiene el texto" sin distinguir mayúsculas; `identificacion` es igualdad exacta (como el núcleo).
@@ -106,7 +106,7 @@ El test `ContratoGestionPruebas` valida que estas 25 rutas existen con su verbo 
 Solo en `Development` y controlado por la sección `Desarrollo` de `appsettings.Development.json` (`AplicarMigraciones`, `Sembrar`, `EmailAdministrador`):
 
 - Al arrancar aplica las migraciones pendientes (proveedores relacionales) y siembra de forma **idempotente** (se puede reiniciar sin duplicar):
-  - usuario administrador `admin@equisigner.example` (permiso Administrador; es el que usa el frontend por defecto);
+  - usuario administrador `admin@docsigner.example` (permiso Administrador; es el que usa el frontend por defecto);
   - una aplicación y tres entidades de ejemplo (`FORMULARIO_CLIENTES`, `FIANZAS`, `POLIZA`);
   - **solo si no existe ninguna solicitud**: 12 solicitudes de ejemplo (códigos `SOL-DEMO-001..012`) con un firmante y un PDF mínimo válido cada una,
     guardado con el almacén de documentos.

@@ -1,0 +1,98 @@
+using FluentValidation;
+using Microsoft.EntityFrameworkCore;
+using DocSigner.Features.Firmas.Redireccion.EnviarRedireccionCrm;
+using DocSigner.Features.Firmas.Redireccion.EnviarRedireccionSolicitud;
+using DocSigner.Infrastructure.Persistence;
+using DocSigner.Core.Excepciones;
+using DocSigner.Core.Utilitarios;
+
+namespace DocSigner.Features.Firmas.Solicitud.FallarSolicitud;
+
+/// <summary>
+/// Marca la solicitud original como valida, crea una nueva solicitud hija con estado "Fallido"
+/// (IdDependiente apuntando a la original) y ejecuta la redireccion best-effort hacia la
+/// aplicacion cliente y hacia los sistemas CRM configurados.
+/// </summary>
+public class FallarSolicitudManejador(
+    IFabricaContextoBaseDatos fabricaContexto,
+    IValidator<FallarSolicitudSolicitudDto> validador,
+    EnviarRedireccionSolicitudManejador enviarRedireccionManejador,
+    EnviarRedireccionCrmManejador enviarRedireccionCrmManejador)
+{
+    public async Task<FallarSolicitudRespuestaDto> EjecutarAsync(FallarSolicitudSolicitudDto solicitud)
+    {
+        var resultado = await validador.ValidateAsync(solicitud);
+        if (!resultado.IsValid)
+            throw new ValidacionAppException(resultado.Errors);
+
+        var fechaActual = FechaEcuador.Ahora;
+
+        await using var dbContext = await fabricaContexto.CrearDbContextDocSignerAsync();
+        await using var transaccion = await dbContext.Database.BeginTransactionAsync();
+
+        try
+        {
+            var solicitudOriginal = await dbContext.Solicitudes.FirstOrDefaultAsync(s => s.Id == solicitud.SolicitudId)
+                ?? throw new NotFoundAppException("Solicitud", solicitud.SolicitudId);
+
+            var entidad = await dbContext.EntidadesFirma.FirstOrDefaultAsync(e => e.Id == solicitud.EntidadId)
+                ?? throw new NotFoundAppException($"No se encontro la entidad '{solicitud.EntidadId}'.");
+
+            var estadoFallidoId = await dbContext.ObtenerEstadoIdAsync(CodigosCatalogo.Estados.Fallido);
+
+            solicitudOriginal.SolicitudValida = 1;
+
+            var nuevaSolicitud = new SolicitudEntidad
+            {
+                Id = Guid.NewGuid(),
+                EstadoId = estadoFallidoId,
+                EntidadId = entidad.Id,
+                Codigo = solicitud.Codigo,
+                IdDependiente = solicitud.SolicitudId,
+                Identificacion = solicitud.Identificacion,
+                Email = solicitud.Email,
+                Celular = solicitud.Celular,
+                FechaIngreso = fechaActual,
+                FechaVigencia = fechaActual.AddMonths(entidad.MesesVigencia),
+                IngresoGestorDocumental = 0,
+                SignUuid = string.Empty,
+                DocId = string.Empty,
+                UrlFirma = string.Empty,
+                MotivoRechazo = solicitud.Error ?? string.Empty,
+                SolicitudValida = 0,
+                Usuario = solicitudOriginal.Usuario
+            };
+
+            dbContext.Solicitudes.Add(nuevaSolicitud);
+            await dbContext.SaveChangesAsync();
+            await transaccion.CommitAsync();
+
+            await enviarRedireccionManejador.EjecutarAsync(new EnviarRedireccionSolicitudSolicitudDto
+            {
+                SolicitudId = nuevaSolicitud.Id,
+                EntidadId = nuevaSolicitud.EntidadId,
+                Identificacion = nuevaSolicitud.Identificacion,
+                Codigo = nuevaSolicitud.Codigo,
+                IdDependiente = nuevaSolicitud.IdDependiente,
+                Resultado = "Fallido"
+            });
+
+            await enviarRedireccionCrmManejador.EjecutarParaSolicitudAsync(dbContext, entidad, nuevaSolicitud, CodigosCatalogo.Estados.Fallido);
+
+            return new FallarSolicitudRespuestaDto
+            {
+                Id = nuevaSolicitud.Id,
+                SolicitudOriginalId = solicitud.SolicitudId,
+                Identificacion = nuevaSolicitud.Identificacion,
+                Error = nuevaSolicitud.MotivoRechazo ?? string.Empty,
+                FechaIngreso = nuevaSolicitud.FechaIngreso,
+                FechaVigencia = nuevaSolicitud.FechaVigencia
+            };
+        }
+        catch (Exception)
+        {
+            await transaccion.RollbackAsync();
+            throw;
+        }
+    }
+}

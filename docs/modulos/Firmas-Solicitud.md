@@ -4,11 +4,11 @@
 
 Módulo central de Firmas: `Solicitud`, `SolicitudDetalle` y `Documento`, junto con todo el flujo que los rodea: creación (individual, maestra, masiva y acreditada), firma (síncrona con ECLISOFT y asíncrona por cola), rechazo, anulación, firma fallida y reprocesos, notificaciones por correo, redirección al CRM, descarga de documentos y webhook de confirmación de firma.
 
-Código en `src/Equisigner.Api/Features/Firmas/Solicitud/`, un caso de uso por carpeta (`PuntoEntrada` + `Manejador` + DTOs + `Validador`). La lista completa de rutas está en [FUNCIONALIDADES.md](../FUNCIONALIDADES.md).
+Código en `src/DocSigner.Api/Features/Firmas/Solicitud/`, un caso de uso por carpeta (`PuntoEntrada` + `Manejador` + DTOs + `Validador`). La lista completa de rutas está en [FUNCIONALIDADES.md](../FUNCIONALIDADES.md).
 
 ## Contrato HTTP
 
-- Las rutas son `/api/equisigner/<recurso>`.
+- Las rutas son `/api/docsigner/<recurso>`.
 - **Sin sobre.** Cada operación responde con su DTO directo: `201` al crear, `200` al consultar o firmar, `202` al encolar, `204` si no hay nada pendiente. Los errores salen por `ManejadorErroresMiddleware` con `{ mensaje, errores? }`: `400` validación o regla de negocio, `404` no encontrado, `503` firma en curso, `500` error no controlado.
 - **Ids de catálogo siempre `Guid`** (`estadoId`, `entidadId`, `subEntidadId`, `tipoId`). El código estable del catálogo (`Estado.Codigo`, `Entidad.Codigo`) se usa para lógica interna y se expone como `codigo` en los catálogos.
 - **Un único DTO por operación.** No hay DTO paralelo para otro formato de cliente.
@@ -75,7 +75,7 @@ Los cambios de estado no mutan la fila original: rechazar, anular, firmar o fall
 Responde `201` con `{ id, estadoId, entidadId, subEntidadId, tipoId, usuario, codigo, identificacion, celular, email, fechaIngreso, fechaVigencia, urlFirma, emailNotificantes, pagina, firmarP12, firmanteFirmarP12 }`. Una entidad inexistente devuelve `404`.
 
 - **`FechaVigencia`**: `FechaIngreso + EntidadFirma.MesesVigencia`; no es un campo de entrada.
-- **`UrlFirma`**: URL base de la credencial `EQUISIGNERFIRMASIMPLE` más el `Id` de la solicitud.
+- **`UrlFirma`**: URL base de la credencial `DOCSIGNERFIRMASIMPLE` más el `Id` de la solicitud.
 - **Documentos**: `archivo` (hasta 10 PDF en Base64, 20 MB cada uno) o `archivoFormulario` (HTML); se exige al menos uno. Cada PDF debe poder abrirse con PDFsharp y el HTML debe contener etiquetas y `html` o `body`. Si llegan ambos, se validan los dos y se guarda solo el PDF generado desde el formulario. La conversión usa `IHtmlToPdfClient` contra Gotenberg (`GotenbergUrl`, endpoint `/forms/chromium/convert/html`). Todo se valida y convierte antes de sincronizar el cliente o persistir. Se crea un `Documento` por PDF efectivo en la misma transacción que la solicitud, con nombre `Identificacion - ENTIDAD - yyyyMMddhhmmss+contador` (fecha de Ecuador), extensión `.pdf` y tipo `application/pdf`; el almacén se limpia si algo falla.
 - **Cliente**: `SincronizarClienteDesdeMicroservicioManejador` se ejecuta antes de crear, fuera de la transacción. Prefiere el microservicio (credencial `MICROSERVICIOSCONSULTARCLIENTE`), luego la BD local y luego los datos recibidos. Si la credencial no existe o el microservicio falla, registra un aviso y continúa (D-30).
 - **Después del commit**, en modo best-effort (un error se registra y nunca revierte la creación): notificación por correo al firmante y a `EmailNotificantes`, callback de redirección a `Aplicacion.UrlRedireccion` y despacho al CRM.
@@ -113,7 +113,7 @@ La respuesta `200` incluye `solicitudId`, `enviado` y `fechaVigencia`, y signifi
 
 - **Idempotencia:** se consulta la solicitud `FIRMADO` más reciente para el GUID original y la misma identificación. Si tiene `SignUuid` y todos sus documentos son legibles, se devuelve sin llamar a ECLISOFT. Un registro firmado sin `SignUuid` o con documentos ilegibles requiere revisión y no se vuelve a firmar.
 - **Lectura previa:** antes de llamar a ECLISOFT, la firma individual y la de detalle exigen documentos y leen todos sus contenidos no vacíos. Una lectura fallida detiene el proceso y no crea solicitud externa. Esto no garantiza idempotencia ante fallos posteriores a la creación en ECLISOFT.
-- **Concurrencia y conciliación:** la tabla `[Equisigner].[IntentoFirma]` y un bloqueo de sesión de SQL Server por tipo y GUID de origen evitan firmas simultáneas: otra instancia recibe `503` y puede reintentar. Antes de crear la solicitud en ECLISOFT se registra una reserva única y permanente por tipo y origen; si la respuesta trae un identificador válido, se guarda enseguida como `SignUuid`. La solicitud o detalle firmado, sus metadatos de documentos y el cierre del intento se confirman juntos en una transacción; no hay transacción abierta durante el HTTP.
+- **Concurrencia y conciliación:** la tabla `[DocSigner].[IntentoFirma]` y un bloqueo de sesión de SQL Server por tipo y GUID de origen evitan firmas simultáneas: otra instancia recibe `503` y puede reintentar. Antes de crear la solicitud en ECLISOFT se registra una reserva única y permanente por tipo y origen; si la respuesta trae un identificador válido, se guarda enseguida como `SignUuid`. La solicitud o detalle firmado, sus metadatos de documentos y el cierre del intento se confirman juntos en una transacción; no hay transacción abierta durante el HTTP.
 - **Archivos huérfanos:** los archivos se guardan antes del commit y un fallo puede dejarlos huérfanos. Revisarlos antes de eliminarlos, porque la confirmación SQL también puede ser incierta.
 - **Intento sin resultado local verificable:** bloquea la repetición con `400` y requiere conciliación manual, aunque la respuesta de ECLISOFT se haya perdido y `SignUuid` esté vacío. Correlacionar por `Tipo`, `GuidOrigen`, `ContextoId`, `Identificacion`, `FechaInicio` y `SignUuid`, revisar los registros locales y coordinar con ECLISOFT. No liberar la reserva automáticamente: sin consultar al proveedor no se puede demostrar que la firma no ocurrió. La protección cubre solo los procesos que usan estos endpoints sobre la misma base.
 - **Raíz marcada:** tras una firma exitosa se marca `SolicitudValida = 1` en la solicitud raíz antes de crear la nueva solicitud firmada. La anulación por guid también la marca; la anulación por identificación no.
@@ -167,13 +167,13 @@ Las rutas relativas nuevas usan `/`; las existentes con `/` o `\` se resuelven c
 
 ## Webhook de confirmación de firma
 
-El sistema que crea la solicitud puede indicar un webhook al que EquiSigner avisa, **una sola vez por solicitud**, cuando la firma se completa. Es opcional. Código en `Features/Firmas/Solicitud/WebhookConfirmacionFirma/` (DTO, validador, cliente HTTP con HMAC, timeout, reintentos y verificación de IP resuelta, observador y registro de envíos).
+El sistema que crea la solicitud puede indicar un webhook al que DocSigner avisa, **una sola vez por solicitud**, cuando la firma se completa. Es opcional. Código en `Features/Firmas/Solicitud/WebhookConfirmacionFirma/` (DTO, validador, cliente HTTP con HMAC, timeout, reintentos y verificación de IP resuelta, observador y registro de envíos).
 
 ### Contrato de entrada (`webhookConfirmacionFirma` en `POST /solicitud`)
 
 ```json
 "webhookConfirmacionFirma": {
-  "url": "https://receptor.ejemplo.com/api/webhooks/equisigner",
+  "url": "https://receptor.ejemplo.com/api/webhooks/docsigner",
   "autenticacion": "Hmac",
   "secret": "secret-compartido-123",
   "eventos": ["SolicitudFirmada"],
@@ -199,7 +199,7 @@ El campo `entidad` del payload que recibe el webhook es el **Guid** de la entida
 
 Por decisión de negocio **nada se cifra**: la configuración y el historial quedan legibles en la BD para revisar cualquier novedad.
 
-`Equisigner.Solicitud` (solo se llenan en el registro Guardado):
+`DocSigner.Solicitud` (solo se llenan en el registro Guardado):
 
 | Columna | Tipo | Contenido |
 |---------|------|-----------|
@@ -207,13 +207,13 @@ Por decisión de negocio **nada se cifra**: la configuración y el historial que
 | `WebhookConfiguracion` | `nvarchar(max) NULL` | JSON con autenticación, secret, eventos, referencia externa y cabeceras |
 | `FechaEnvioWebhook` | `datetime2 NULL` | Fecha de la entrega exitosa; evita enviar dos veces |
 
-`Equisigner.WebhookEnvio` (un registro por intento; índices por `SolicitudId` e `IdEvento`): `Id`, `SolicitudId`, `SolicitudFirmadaId`, `IdEvento` (igual en todos los reintentos, viaja en `X-Webhook-Id`), `Evento`, `Intento`, `Url`, `CabecerasEnviadas`, `CuerpoEnviado`, `FechaIntento`, `DuracionMs`, `CodigoHttp`, `Exitoso`, `Error`, `RespuestaCuerpo` (≤ 4000), `Origen` (`Automatico` | `Manual`).
+`DocSigner.WebhookEnvio` (un registro por intento; índices por `SolicitudId` e `IdEvento`): `Id`, `SolicitudId`, `SolicitudFirmadaId`, `IdEvento` (igual en todos los reintentos, viaja en `X-Webhook-Id`), `Evento`, `Intento`, `Url`, `CabecerasEnviadas`, `CuerpoEnviado`, `FechaIntento`, `DuracionMs`, `CodigoHttp`, `Exitoso`, `Error`, `RespuestaCuerpo` (≤ 4000), `Origen` (`Automatico` | `Manual`).
 
 Los logs solo van a la consola del contenedor; `WebhookEnvio` es la fuente para soporte:
 
 ```sql
 SELECT Intento, FechaIntento, CodigoHttp, Exitoso, DuracionMs, Error, Url, CuerpoEnviado, RespuestaCuerpo
-FROM Equisigner.WebhookEnvio WHERE SolicitudId = '<guid>' ORDER BY FechaIntento;
+FROM DocSigner.WebhookEnvio WHERE SolicitudId = '<guid>' ORDER BY FechaIntento;
 ```
 
 ## Observadores de solicitud firmada

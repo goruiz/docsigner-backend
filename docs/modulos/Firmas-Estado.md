@@ -1,4 +1,4 @@
-# Módulo Estado (Equisigner)
+# Módulo Estado (DocSigner)
 
 Catálogo de estados de una solicitud. Módulo de **solo lectura** desde la API (no se exponen operaciones de Crear/Editar/Eliminar).
 Cada estado se identifica de forma estable por su **`Codigo`**, definido en `CodigosCatalogo.Estados`
@@ -7,7 +7,7 @@ Cada estado se identifica de forma estable por su **`Codigo`**, definido en `Cod
 
 ## Endpoints
 
-### `GET /api/equisigner/estado`
+### `GET /api/docsigner/estado`
 
 Retorna todos los estados no eliminados (`EsEliminado = false`). Sin autenticación por ahora (ver `docs/DECISIONES.md`).
 
@@ -26,7 +26,7 @@ Retorna todos los estados no eliminados (`EsEliminado = false`). Sin autenticaci
 
 ## Modelo de datos
 
-- **`EstadoEntidad`** (`[Equisigner].[Estado]`): `Id` (Guid), `Codigo` (único, máx. 50), `Descripcion`, `Activo`, más
+- **`EstadoEntidad`** (`[DocSigner].[Estado]`): `Id` (Guid), `Codigo` (único, máx. 50), `Descripcion`, `Activo`, más
   auditoría (`IAuditable`) y borrado lógico (`ISoftDelete`).
 
 ## Uso desde el código

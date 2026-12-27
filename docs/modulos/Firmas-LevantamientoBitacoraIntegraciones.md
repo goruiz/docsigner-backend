@@ -1,16 +1,16 @@
-# Levantamiento: bitácora de integraciones externas de Equisigner
+# Levantamiento: bitácora de integraciones externas de DocSigner
 
 **Estado:** propuesta para evaluación; no implementada.
 
 ## Necesidad
 
-Contar con un registro controlado y consultable de las transacciones de Equisigner hacia servicios externos, que permita identificar fallos, relacionarlos con el proceso de negocio y facilitar su diagnóstico. Se busca evaluar también el impacto en el tiempo de respuesta, el crecimiento de la base de datos y la operación a largo plazo antes de implementar la solución.
+Contar con un registro controlado y consultable de las transacciones de DocSigner hacia servicios externos, que permita identificar fallos, relacionarlos con el proceso de negocio y facilitar su diagnóstico. Se busca evaluar también el impacto en el tiempo de respuesta, el crecimiento de la base de datos y la operación a largo plazo antes de implementar la solución.
 
 Este documento recoge el levantamiento realizado sobre el código y las decisiones que aún requieren validación. No constituye una especificación aprobada ni implica cambios en las integraciones existentes.
 
 ## Situación actual observada
 
-- El módulo utiliza `ILogger` para registrar eventos y errores en los logs de la aplicación y los pods. No se identificó una bitácora centralizada en base de datos que cubra todas las llamadas HTTP externas de Equisigner.
+- El módulo utiliza `ILogger` para registrar eventos y errores en los logs de la aplicación y los pods. No se identificó una bitácora centralizada en base de datos que cubra todas las llamadas HTTP externas de DocSigner.
 - `IntentoFirma`, `Reintento` y `Reproceso` atienden necesidades del proceso de firma; no son un historial general de cada integración externa.
 - `[Auditoria].[AUD_AUDITORIA]` es una tabla de auditoría general; su estructura actual no contempla la información propuesta de llamadas HTTP, duración y correlación.
 - Las integraciones utilizan `IHttpClientFactory`; varias crean el cliente predeterminado y Gotenberg utiliza un cliente con nombre. No sería adecuado instrumentar globalmente el cliente predeterminado sin revisar el impacto en otros módulos.
@@ -35,7 +35,7 @@ SMTP y Azure Service Bus no son HTTP y se proponen fuera de la primera fase. Su 
 
 ## Modelo propuesto
 
-Crear una tabla común, tentativamente `[Equisigner].[TransaccionIntegracion]`, con una fila por intento de llamada y no una fila por proceso completo. El nombre y las columnas definitivas se validarán en el diseño.
+Crear una tabla común, tentativamente `[DocSigner].[TransaccionIntegracion]`, con una fila por intento de llamada y no una fila por proceso completo. El nombre y las columnas definitivas se validarán en el diseño.
 
 | Categoría | Datos candidatos |
 |---|---|
