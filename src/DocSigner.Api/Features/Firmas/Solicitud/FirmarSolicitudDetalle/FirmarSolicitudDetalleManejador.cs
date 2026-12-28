@@ -233,6 +233,7 @@ public class FirmarSolicitudDetalleManejador(
             .Where(d => d.SolicitudDetalleId == solicitud.Guid)
             .ToListAsync(cancellationToken);
         var contenidos = await DocumentosFirmaUtilitario.LeerDocumentosAsync(documentos, almacenDocumentos, cancellationToken);
+        var ultimasPaginas = DocumentosFirmaUtilitario.ObtenerUltimasPaginas(contenidos);
 
         var idAutenticacion = solicitud.VerificacionOTP == 1 ? IdentificadorAutenticacionOtp : IdentificadorAutenticacion;
         var credencialAutenticacion = await BuscarCredencialAsync(idAutenticacion, cancellationToken);
@@ -314,9 +315,8 @@ public class FirmarSolicitudDetalleManejador(
 
         var credencialFirmar = await BuscarCredencialAsync(IdentificadorFirmarDocumento, cancellationToken);
 
-        // La posicion se obtiene de la rejilla fija por Orden y la pagina proviene del request.
+        // La posicion se obtiene de la rejilla fija por Orden; la firma siempre se estampa en la última página.
         var posicion = ConstantesNegocio.PosicionesFirma.Lista[int.Parse(solicitud.Orden)];
-        var pagina = !string.IsNullOrWhiteSpace(solicitud.Pagina) ? solicitud.Pagina : "0";
 
         var posiciones = documentos
             .Where(d => idsDocumentosEclisoft.ContainsKey(d.Id))
@@ -324,7 +324,7 @@ public class FirmarSolicitudDetalleManejador(
             {
                 Id = idsDocumentosEclisoft[d.Id],
                 Posicion = posicion,
-                Pagina = pagina
+                Pagina = ultimasPaginas[d.Id]
             })
             .ToList();
 

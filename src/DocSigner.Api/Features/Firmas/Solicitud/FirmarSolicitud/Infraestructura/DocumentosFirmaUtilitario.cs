@@ -1,3 +1,5 @@
+using System.Globalization;
+using PdfSharp.Pdf.IO;
 using DocSigner.Features.Firmas.Solicitud.Documento;
 using DocSigner.Infrastructure.AlmacenDocumentos;
 using DocSigner.Core.Excepciones;
@@ -27,5 +29,28 @@ public static class DocumentosFirmaUtilitario
         }
 
         return contenidos;
+    }
+
+    /// <summary>
+    /// Número de la última página de cada documento (la primera es la 1), que es donde se estampa la firma.
+    /// </summary>
+    public static Dictionary<Guid, string> ObtenerUltimasPaginas(IReadOnlyDictionary<Guid, byte[]> contenidos)
+        => contenidos.ToDictionary(c => c.Key, c => ContarPaginas(c.Key, c.Value).ToString(CultureInfo.InvariantCulture));
+
+    private static int ContarPaginas(Guid documentoId, byte[] contenido)
+    {
+        try
+        {
+            using var flujo = new MemoryStream(contenido);
+            using var pdf = PdfReader.Open(flujo, PdfDocumentOpenMode.Import);
+            if (pdf.PageCount > 0)
+                return pdf.PageCount;
+        }
+        catch (Exception)
+        {
+            // PDFsharp lanza tipos distintos (incluido System.Exception) según cómo esté dañado el archivo.
+        }
+
+        throw new ReglaNegocioException($"No se pudo determinar la última página del documento '{documentoId}': el PDF está dañado o no tiene páginas.");
     }
 }

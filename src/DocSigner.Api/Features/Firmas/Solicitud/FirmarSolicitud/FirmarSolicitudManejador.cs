@@ -298,6 +298,8 @@ public class FirmarSolicitudManejador(
             .Where(d => d.SolicitudId == solicitudEntidad.Id)
             .ToListAsync(cancellationToken);
         var contenidos = await DocumentosFirmaUtilitario.LeerDocumentosAsync(documentos, almacenDocumentos, cancellationToken);
+        // Se calcula antes de crear nada en Eclisoft: un PDF ilegible no debe dejar una solicitud a medias.
+        var ultimasPaginas = DocumentosFirmaUtilitario.ObtenerUltimasPaginas(contenidos);
         TrazaFirma.Nota($"DocSigner leyó {documentos.Count} PDF original(es) del almacén: {string.Join(", ", documentos.Select(d => $"'{d.Nombre}' ({TrazaFirma.Tamano(contenidos[d.Id].Length)})"))}");
         TrazaFirma.Nota("Las URLs de cada paso salen de la tabla CatalogoCredencial (identificadores ECLISOFT...). Ahora las 7 llamadas a Eclisoft:");
 
@@ -437,18 +439,14 @@ public class FirmarSolicitudManejador(
         // La posicion de firma siempre se toma de la configuracion de la Entidad, no del request.
         var posicionFirma = entidad.PosicionFirma;
 
-        // La pagina si proviene del request, con el valor persistido como respaldo.
-        var pagina = !string.IsNullOrWhiteSpace(solicitud.Pagina)
-            ? solicitud.Pagina
-            : solicitudEntidad.Pagina?.ToString() ?? "0";
-
+        // La firma siempre se estampa en la última página de cada documento.
         var posiciones = documentos
             .Where(documento => idsDocumentosEclisoft.ContainsKey(documento.Id))
             .Select(documento => new EclisoftDocumentoFirmaDto
             {
                 Id = idsDocumentosEclisoft[documento.Id],
                 Posicion = posicionFirma ?? "10, 10, 150, 59",
-                Pagina = pagina
+                Pagina = ultimasPaginas[documento.Id]
             })
             .ToList();
 
