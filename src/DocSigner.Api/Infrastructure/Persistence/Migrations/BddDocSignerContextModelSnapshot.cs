@@ -1334,6 +1334,56 @@ namespace DocSigner.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Menu", "DocSigner");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("6d656e75-0000-0000-0000-000000000001"),
+                            Acronimo = "CONSULTA",
+                            CreadoPor = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Descripcion = "Consulta de Solicitudes",
+                            EsEliminado = false,
+                            FechaCreacion = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            Icono = "pi pi-search",
+                            Orden = 1,
+                            Ruta = "/visualizador-solicitudes-docsigner"
+                        },
+                        new
+                        {
+                            Id = new Guid("6d656e75-0000-0000-0000-000000000002"),
+                            Acronimo = "NUEVA",
+                            CreadoPor = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Descripcion = "Nueva solicitud",
+                            EsEliminado = false,
+                            FechaCreacion = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            Icono = "pi pi-file-edit",
+                            Orden = 2,
+                            Ruta = "/nueva-solicitud-docsigner"
+                        },
+                        new
+                        {
+                            Id = new Guid("6d656e75-0000-0000-0000-000000000003"),
+                            Acronimo = "USUARIOS",
+                            CreadoPor = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Descripcion = "Administración de usuarios",
+                            EsEliminado = false,
+                            FechaCreacion = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            Icono = "pi pi-users",
+                            Orden = 3,
+                            Ruta = "/gestion-usuarios"
+                        },
+                        new
+                        {
+                            Id = new Guid("6d656e75-0000-0000-0000-000000000005"),
+                            Acronimo = "ENTIDADES",
+                            CreadoPor = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Descripcion = "Entidades",
+                            EsEliminado = false,
+                            FechaCreacion = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            Icono = "pi pi-building",
+                            Orden = 5,
+                            Ruta = "/gestion-entidades-docsigner"
+                        });
                 });
 
             modelBuilder.Entity("DocSigner.Features.Firmas.UsuarioPortal.UsuarioPortalEntidad", b =>
@@ -1548,6 +1598,48 @@ namespace DocSigner.Infrastructure.Persistence.Migrations
                     b.ToTable("GrupoUsuarioEntidad", "DocSigner");
                 });
 
+            modelBuilder.Entity("DocSigner.Features.Gestion.Dominio.PerfilMenu", b =>
+                {
+                    b.Property<int>("PermisoVisualizacionId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("MenuId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("PermisoVisualizacionId", "MenuId");
+
+                    b.HasIndex("MenuId");
+
+                    b.ToTable("PerfilMenu", "DocSigner");
+
+                    b.HasData(
+                        new
+                        {
+                            PermisoVisualizacionId = 1,
+                            MenuId = new Guid("6d656e75-0000-0000-0000-000000000001")
+                        },
+                        new
+                        {
+                            PermisoVisualizacionId = 2,
+                            MenuId = new Guid("6d656e75-0000-0000-0000-000000000001")
+                        },
+                        new
+                        {
+                            PermisoVisualizacionId = 2,
+                            MenuId = new Guid("6d656e75-0000-0000-0000-000000000002")
+                        },
+                        new
+                        {
+                            PermisoVisualizacionId = 2,
+                            MenuId = new Guid("6d656e75-0000-0000-0000-000000000003")
+                        },
+                        new
+                        {
+                            PermisoVisualizacionId = 2,
+                            MenuId = new Guid("6d656e75-0000-0000-0000-000000000005")
+                        });
+                });
+
             modelBuilder.Entity("DocSigner.Features.Gestion.Dominio.PermisoVisualizacion", b =>
                 {
                     b.Property<int>("Id")
@@ -1569,7 +1661,7 @@ namespace DocSigner.Infrastructure.Persistence.Migrations
                         new
                         {
                             Id = 1,
-                            Descripcion = "Visualizador"
+                            Descripcion = "Usuario"
                         },
                         new
                         {
@@ -1847,6 +1939,25 @@ namespace DocSigner.Infrastructure.Persistence.Migrations
                     b.Navigation("Grupo");
 
                     b.Navigation("UsuarioEntidad");
+                });
+
+            modelBuilder.Entity("DocSigner.Features.Gestion.Dominio.PerfilMenu", b =>
+                {
+                    b.HasOne("DocSigner.Features.Firmas.UsuarioPortal.MenuEntidad", "Menu")
+                        .WithMany()
+                        .HasForeignKey("MenuId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DocSigner.Features.Gestion.Dominio.PermisoVisualizacion", "PermisoVisualizacion")
+                        .WithMany()
+                        .HasForeignKey("PermisoVisualizacionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Menu");
+
+                    b.Navigation("PermisoVisualizacion");
                 });
 
             modelBuilder.Entity("DocSigner.Features.Gestion.Dominio.UsuarioEntidad", b =>

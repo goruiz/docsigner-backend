@@ -42,7 +42,7 @@ public class CrearSolicitudAcreditadaManejador(
 
         await using var dbContext = await fabricaContexto.CrearDbContextDocSignerAsync();
 
-        var entidad = await dbContext.EntidadesFirma.FirstOrDefaultAsync(e => e.Id == solicitud.EntidadId, cancellationToken)
+        var entidad = await dbContext.EntidadesFirma.FirstOrDefaultAsync(e => e.Id == solicitud.EntidadId && !e.EsEliminado, cancellationToken)
             ?? throw new NotFoundAppException("No se encontro la entidad de firma especificada.");
 
         var cliente = await dbContext.Clientes

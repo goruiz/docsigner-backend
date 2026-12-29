@@ -118,7 +118,7 @@ public static class SembradoDesarrollo
         // Los permisos del catálogo vienen de la migración (HasData); con proveedores sin migraciones se aseguran aquí.
         foreach (var (id, descripcion) in new[]
                  {
-                     (ConstantesNegocio.PermisosDeVisualizacion.Normal, PermisoVisualizacion.DescripcionVisualizador),
+                     (ConstantesNegocio.PermisosDeVisualizacion.Normal, PermisoVisualizacion.DescripcionUsuario),
                      (ConstantesNegocio.PermisosDeVisualizacion.Administrador, PermisoVisualizacion.DescripcionAdministrador)
                  })
         {

@@ -1,7 +1,6 @@
 using DocSigner.Core.Excepciones;
 using DocSigner.Core.Utilitarios;
 using DocSigner.Features.Firmas.Solicitud.BuscarSolicitudes;
-using DocSigner.Features.Gestion.Entidades.ObtenerEntidadesPermitidasPorUsuario;
 using FluentValidation;
 
 namespace DocSigner.Features.Gestion.Solicitudes.ConsultarSolicitudes;
@@ -21,9 +20,8 @@ public class ConsultarSolicitudesSolicitudDto
     public DateTime? FechaInicio { get; set; }
     public DateTime? FechaFin { get; set; }
 
-    /// <summary>Filtros de seguridad de un usuario no administrador.</summary>
-    public int? UsuarioEntidadId { get; set; }
-    public string UsuarioEntidadEmail { get; set; }
+    /// <summary>Correo de la sesión: solo se devuelven las solicitudes en las que es firmante.</summary>
+    public string FirmanteEmail { get; set; }
 }
 
 public class ConsultarSolicitudesValidador : AbstractValidator<ConsultarSolicitudesSolicitudDto>
@@ -42,12 +40,11 @@ public class ConsultarSolicitudesValidador : AbstractValidator<ConsultarSolicitu
 }
 
 /// <summary>
-/// Caso de uso de la consulta de solicitudes del portal: restringe las
-/// entidades de un usuario no administrador según sus grupos y delega la búsqueda paginada en <see cref="BuscarSolicitudesManejador"/>.
+/// Caso de uso de la consulta de solicitudes del portal: restringe a las
+/// solicitudes donde el usuario de la sesión es firmante y delega la búsqueda paginada en <see cref="BuscarSolicitudesManejador"/>.
 /// </summary>
 public class ConsultarSolicitudesManejador(
     BuscarSolicitudesManejador buscarSolicitudes,
-    ObtenerEntidadesPermitidasPorUsuarioManejador entidadesPermitidas,
     IValidator<ConsultarSolicitudesSolicitudDto> validador)
 {
     public async Task<ResultadoPaginado<BuscarSolicitudesPaginadoRespuestaDto>> EjecutarAsync(
@@ -60,8 +57,13 @@ public class ConsultarSolicitudesManejador(
         var (pagina, tamano) = ResultadoPaginado<int>.Normalizar(solicitud.Pagina, solicitud.TamanoPagina);
         var vacio = new ResultadoPaginado<BuscarSolicitudesPaginadoRespuestaDto>(0, pagina, tamano, []);
 
+        // Sin correo en la sesión no hay nada que mostrar.
+        if (string.IsNullOrWhiteSpace(solicitud.FirmanteEmail))
+            return vacio;
+
         var filtros = new BuscarSolicitudesSolicitudDto
         {
+            FirmanteEmail = solicitud.FirmanteEmail,
             EstadoId = solicitud.EstadoId,
             EntidadId = solicitud.EntidadId,
             TipoId = solicitud.TipoId,
@@ -70,13 +72,6 @@ public class ConsultarSolicitudesManejador(
             FechaIngresoDesde = ConvertirInicio(solicitud.FechaInicio),
             FechaIngresoHasta = ConvertirFin(solicitud.FechaFin)
         };
-
-        filtros.EntidadIdsPermitidas = await entidadesPermitidas.EjecutarAsync(
-            new EntidadesPermitidasSolicitudDto { UsuarioId = solicitud.UsuarioEntidadId, Email = solicitud.UsuarioEntidadEmail },
-            cancellationToken);
-
-        if (filtros.EntidadIdsPermitidas is { Count: 0 })
-            return vacio;
 
         return await buscarSolicitudes.EjecutarPaginadoAsync(filtros, pagina, tamano, cancellationToken);
     }

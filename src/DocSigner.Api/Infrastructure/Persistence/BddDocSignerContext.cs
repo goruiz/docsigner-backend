@@ -80,6 +80,8 @@ public partial class BddDocSignerContext : DbContext
     // Gestión
     public virtual DbSet<PermisoVisualizacion> PermisosVisualizacion { get; set; }
 
+    public virtual DbSet<PerfilMenu> PerfilesMenu { get; set; }
+
     public virtual DbSet<UsuarioEntidad> UsuariosEntidad { get; set; }
 
     public virtual DbSet<Grupo> Grupos { get; set; }
@@ -257,9 +259,12 @@ public partial class BddDocSignerContext : DbContext
         {
             // Siembra idempotente: forma parte de la migración (InsertData) y del modelo; no se duplica al reaplicar.
             b.HasData(
-                new PermisoVisualizacion { Id = ConstantesNegocio.PermisosDeVisualizacion.Normal, Descripcion = PermisoVisualizacion.DescripcionVisualizador },
+                new PermisoVisualizacion { Id = ConstantesNegocio.PermisosDeVisualizacion.Normal, Descripcion = PermisoVisualizacion.DescripcionUsuario },
                 new PermisoVisualizacion { Id = ConstantesNegocio.PermisosDeVisualizacion.Administrador, Descripcion = PermisoVisualizacion.DescripcionAdministrador });
         });
+
+        modelBuilder.Entity<MenuEntidad>().HasData(MenusIniciales.Menus(fechaSiembra));
+        modelBuilder.Entity<PerfilMenu>().HasData(MenusIniciales.Asignaciones());
 
         modelBuilder.Entity<UsuarioEntidad>(b =>
         {

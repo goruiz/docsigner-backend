@@ -40,7 +40,7 @@ public sealed class AutenticacionDePrueba(IOptionsMonitor<AuthenticationSchemeOp
             visor.Length == 0
                 ? [new Claim(Sesion.ClaimEmail, "admin@docsigner.example"), new Claim(Sesion.ClaimRol, "Administrador")]
                 : [new Claim(Sesion.ClaimUsuarioEntidad, visor), new Claim(Sesion.ClaimEmail, Request.Headers[CabeceraEmail].ToString()),
-                    new Claim(Sesion.ClaimRol, "Visualizador")],
+                    new Claim(Sesion.ClaimRol, "Usuario")],
             Esquema, Sesion.ClaimEmail, Sesion.ClaimRol);
         return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identidad), Esquema)));
     }

@@ -38,6 +38,32 @@ public sealed class GestionFachadaApiPruebas : IDisposable
 
     // ---------- Utilidades ----------
 
+    [Fact]
+    public async Task Entidad_CrudCompletoSoloParaAdministrador()
+    {
+        await SembrarSolicitudesAsync();
+        var app = Envoltura(await OkAsync(HttpMethod.Get, "/Gestion/Entidad/Aplicaciones"))[0].GetProperty("id").GetString();
+        string Cuerpo(string nombre, string id = null) =>
+            $$"""{"id":"{{id ?? Guid.Empty.ToString()}}","aplicacionId":"{{app}}","descripcion":"{{nombre}}","mesesVigencia":6,"requiereOtp":true,"posicionFirma":"10, 10, 150, 59"}""";
+
+        Envoltura(await OkAsync(HttpMethod.Post, "/Gestion/Entidad/Crear", Cuerpo("Nueva")));
+        var lista = Envoltura(await OkAsync(HttpMethod.Post, "/Gestion/Entidad/GetByFilters", """{"page":1,"pageSize":10,"descripcion":"nue"}"""));
+        var id = lista.GetProperty("data")[0].GetProperty("id").GetString();
+        Assert.True(lista.GetProperty("data")[0].GetProperty("requiereOtp").GetBoolean());
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await EnviarAsync(HttpMethod.Post, "/Gestion/Entidad/Crear", Cuerpo("NUEVA"))).Estado);
+        Envoltura(await OkAsync(HttpMethod.Put, "/Gestion/Entidad/Actualizar", Cuerpo("Renombrada", id)));
+        Assert.Equal("Renombrada", Envoltura(await OkAsync(HttpMethod.Get, $"/Gestion/Entidad/GetById?id={id}")).GetProperty("descripcion").GetString());
+
+        // Las entidades con código tienen reglas propias y no se borran.
+        Assert.Equal(HttpStatusCode.BadRequest, (await EnviarAsync(HttpMethod.Delete, $"/Gestion/Entidad/Eliminar?id={entidadUno}")).Estado);
+        Envoltura(await OkAsync(HttpMethod.Delete, $"/Gestion/Entidad/Eliminar?id={id}"));
+        Assert.Equal(2, Envoltura(await OkAsync(HttpMethod.Get, "/Gestion/Entidad/Buscar")).GetArrayLength());
+
+        AutenticacionDePrueba.ComoVisualizador(cliente, 1, "visor@ejemplo.test");
+        Assert.Equal(HttpStatusCode.Forbidden, (await cliente.GetAsync($"/Gestion/Entidad/GetById?id={entidadUno}")).StatusCode);
+    }
+
     private static StringContent Json(string json) => new(json, Encoding.UTF8, "application/json");
 
     private static void Propiedades(JsonElement elemento, params string[] esperadas) =>
@@ -90,7 +116,7 @@ public sealed class GestionFachadaApiPruebas : IDisposable
                 Id = Guid.NewGuid(), IdDependiente = Guid.NewGuid(),
                 EntidadId = i <= 3 ? uno.Id : dos.Id, EstadoId = i % 2 == 0 ? estadoFirmado : estadoEnviado,
                 TipoId = i == 1 ? tipoNormal : null, Usuario = "u", Codigo = $"C{i}", Identificacion = $"09{i}0000000",
-                Celular = "0999999999", Email = $"c{i}@ejemplo.test", FechaIngreso = new DateTime(2026, 3, i, 10, 0, 0),
+                Celular = "0999999999", Email = "admin@docsigner.example", FechaIngreso = new DateTime(2026, 3, i, 10, 0, 0),
                 FechaVigencia = new DateTime(2027, 3, i), SignUuid = "uuid", DocId = "doc", IngresoGestorDocumental = 1, SolicitudValida = 1
             });
         }
@@ -201,32 +227,37 @@ public sealed class GestionFachadaApiPruebas : IDisposable
     }
 
     [Fact]
-    public async Task SolicitudGetByFilters_UsuarioNoAdministradorSoloVeEntidadesDeSusGrupos()
+    public async Task SolicitudGetByFilters_CadaPerfilSoloVeDondeEsFirmante()
+    {
+        var ids = await SembrarSolicitudesAsync();
+        var visor = await CrearUsuarioAsync("firmante@ejemplo.test");
+        const string cuerpo = """{"page":1,"pageSize":10,"usuarioEntidadEmail":"admin@docsigner.example"}""";
+
+        // Es firmante adicional de la primera solicitud; lo que mande el navegador no cuenta.
+        AutenticacionDePrueba.ComoVisualizador(cliente, visor, "FIRMANTE@ejemplo.test");
+        var datos = Envoltura(await OkAsync(HttpMethod.Post, "/Gestion/Solicitud/GetByFilters", cuerpo));
+        Assert.Equal(1, datos.GetProperty("total").GetInt32());
+        Assert.Equal(2, (await OkAsync(HttpMethod.Get, $"/Gestion/Documento/Descargar?guid={ids[0]}")).GetArrayLength());
+
+        AutenticacionDePrueba.ComoVisualizador(cliente, 9999, "nadie@ejemplo.test");
+        Assert.Equal(0, Envoltura(await OkAsync(HttpMethod.Post, "/Gestion/Solicitud/GetByFilters", cuerpo)).GetProperty("total").GetInt32());
+        Assert.Equal(0, (await OkAsync(HttpMethod.Get, $"/Gestion/Documento/Descargar?guid={ids[0]}")).GetArrayLength());
+        Envoltura(await OkAsync(HttpMethod.Get, $"/Gestion/Solicitud/Buscar/Unico/Guid?guid={ids[0]}"), 404);
+    }
+
+    [Fact]
+    public async Task SolicitudGetByFilters_ElAdministradorTampocoVeLasAjenas()
     {
         await SembrarSolicitudesAsync();
-        var visor = await CrearUsuarioAsync("visor@ejemplo.test");
-        var grupo = await CrearGrupoAsync("G1");
-        Envoltura(await OkAsync(HttpMethod.Post, "/Gestion/Grupo/AgregarEntidad", $$"""{"grupoId":{{grupo}},"entidadId":"{{entidadDos}}"}"""));
-        Envoltura(await OkAsync(HttpMethod.Post, "/Gestion/Grupo/AgregarUsuario", $$"""{"grupoId":{{grupo}},"entidadUsuarioId":{{visor}}}"""));
+        await using (var db = await fabrica.Fabrica.CrearDbContextDocSignerAsync())
+        {
+            (await db.Solicitudes.FirstAsync(s => s.Codigo == "C5")).Email = "otro@ejemplo.test";
+            await db.SaveChangesAsync();
+        }
 
-        // La visibilidad sale de la sesión: lo que mande el navegador en los filtros no cuenta.
-        const string cuerpo = """{"page":1,"pageSize":10}""";
-        AutenticacionDePrueba.ComoVisualizador(cliente, visor, "visor@ejemplo.test");
-        var datos = Envoltura(await OkAsync(HttpMethod.Post, "/Gestion/Solicitud/GetByFilters", cuerpo));
-        Assert.Equal(2, datos.GetProperty("total").GetInt32());
-        Assert.All(datos.GetProperty("data").EnumerateArray(),
-            i => Assert.Equal("Entidad Dos", i.GetProperty("solicitud").GetProperty("entidad").GetProperty("descripcion").GetString()));
+        var datos = Envoltura(await OkAsync(HttpMethod.Post, "/Gestion/Solicitud/GetByFilters", """{"page":1,"pageSize":10}"""));
 
-        // Desactivar la entidad del grupo retira el acceso.
-        AutenticacionDePrueba.ComoAdministrador(cliente);
-        Envoltura(await OkAsync(HttpMethod.Delete, "/Gestion/Grupo/QuitarEntidad", $$"""{"grupoId":{{grupo}},"entidadId":"{{entidadDos}}"}"""));
-        AutenticacionDePrueba.ComoVisualizador(cliente, visor, "visor@ejemplo.test");
-        Assert.Equal(0, Envoltura(await OkAsync(HttpMethod.Post, "/Gestion/Solicitud/GetByFilters", cuerpo)).GetProperty("total").GetInt32());
-
-        // Un usuario desconocido no ve nada.
-        AutenticacionDePrueba.ComoVisualizador(cliente, 9999, "nadie@ejemplo.test");
-        var desconocido = Envoltura(await OkAsync(HttpMethod.Post, "/Gestion/Solicitud/GetByFilters", cuerpo));
-        Assert.Equal(0, desconocido.GetProperty("total").GetInt32());
+        Assert.Equal(4, datos.GetProperty("total").GetInt32());
     }
 
     [Fact]

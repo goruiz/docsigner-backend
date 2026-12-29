@@ -29,7 +29,7 @@ public class CrearSolicitudMaestraManejador(
 
         await using var dbContext = await fabricaContexto.CrearDbContextDocSignerAsync();
 
-        var entidad = await dbContext.EntidadesFirma.FirstOrDefaultAsync(e => e.Id == solicitud.EntidadId)
+        var entidad = await dbContext.EntidadesFirma.FirstOrDefaultAsync(e => e.Id == solicitud.EntidadId && !e.EsEliminado)
             ?? throw new NotFoundAppException("No se encontro la entidad de firma especificada.");
 
         var estadoGuardadoId = await dbContext.ObtenerEstadoIdAsync(CodigosCatalogo.Estados.Guardado);

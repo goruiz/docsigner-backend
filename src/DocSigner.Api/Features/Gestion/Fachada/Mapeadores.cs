@@ -38,9 +38,7 @@ public static class Mapeadores
         EntidadId = c.EntidadId,
         TipoId = c.TipoId,
         FechaInicio = c.FechaInicio,
-        FechaFin = c.FechaFin,
-        UsuarioEntidadId = c.UsuarioEntidadId,
-        UsuarioEntidadEmail = c.UsuarioEntidadEmail
+        FechaFin = c.FechaFin
     };
 
     public static BuscarUsuariosEntidadSolicitudDto Aplicar(this UsuarioFiltrosContrato c) => new()

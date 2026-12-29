@@ -44,7 +44,7 @@ public static class AutenticacionModule
         return services;
     }
 
-    /// <summary>Mapea <c>/api/docsigner/auth</c>: <c>login</c> (anónimo) y <c>perfil</c> (con sesión).</summary>
+    /// <summary>Mapea <c>/api/docsigner/auth</c>: <c>login</c> (anónimo), <c>perfil</c> y <c>menu</c> (con sesión).</summary>
     public static IEndpointRouteBuilder MapAutenticacion(this IEndpointRouteBuilder app)
     {
         var grupo = app.MapGroup("/api/docsigner/auth").WithTags("DocSigner - Autenticacion");
@@ -77,6 +77,23 @@ public static class AutenticacionModule
             .WithSummary("Datos del usuario de la sesión actual.")
             .RequireAuthorization()
             .Produces<UsuarioSesionDto>()
+            .Produces(StatusCodes.Status401Unauthorized);
+
+        grupo.MapGet("/menu", async (ClaimsPrincipal sesion, IFabricaContextoBaseDatos fabrica, CancellationToken ct) =>
+            {
+                await using var db = await fabrica.CrearDbContextDocSignerAsync();
+                var id = sesion.ObtenerUsuarioEntidadId();
+                return Results.Ok(await db.PerfilesMenu.AsNoTracking()
+                    .Where(p => !p.Menu.EsEliminado
+                        && db.UsuariosEntidad.Any(u => u.Id == id && u.PermisoVisualizacionId == p.PermisoVisualizacionId))
+                    .OrderBy(p => p.Menu.Orden)
+                    .Select(p => new MenuSesionDto(p.Menu.Descripcion, p.Menu.Icono, p.Menu.Ruta))
+                    .ToListAsync(ct));
+            })
+            .WithName("ObtenerMenuSesion")
+            .WithSummary("Opciones de menú del perfil del usuario actual.")
+            .RequireAuthorization()
+            .Produces<List<MenuSesionDto>>()
             .Produces(StatusCodes.Status401Unauthorized);
 
         return app;

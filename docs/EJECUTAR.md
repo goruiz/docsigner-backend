@@ -21,7 +21,7 @@ dotnet run --project src/DocSigner.Api --launch-profile https
 - Para detenerla, pulsa `Ctrl+C` en la terminal.
 
 ## Inicio de sesión
-- En desarrollo: `admin` / `admin` (ver `appsettings.Development.json`). Cada arranque restablece esa contraseña.
+- En desarrollo: `admin` / `admin` (ver `appsettings.Development.json`). La contraseña se guarda en la base de datos: si la cambia desde el portal, se conserva al reiniciar.
 - En otros entornos hay que definir las variables `Jwt__Clave` (mínimo 32 caracteres; sin ella la API no arranca) y, para la primera entrada, `Autenticacion__AdministradorInicial__Email` y `Autenticacion__AdministradorInicial__Contrasena`.
 - En Swagger, usa **Authorize** con el token que devuelve `POST /api/docsigner/auth/login`.
 

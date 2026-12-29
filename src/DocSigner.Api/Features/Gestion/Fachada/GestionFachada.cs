@@ -4,6 +4,7 @@ using DocSigner.Core.Utilitarios;
 using DocSigner.Features.Autenticacion;
 using DocSigner.Features.Firmas.Entidad.ObtenerTodosEntidades;
 using DocSigner.Features.Firmas.Estado.ObtenerTodosEstados;
+using DocSigner.Features.Gestion.Entidades.Administracion;
 using DocSigner.Features.Gestion.Entidades.BuscarEntidadesNoAsignadasPorGrupo;
 using DocSigner.Features.Gestion.Entidades.BuscarEntidadesPorGrupo;
 using DocSigner.Features.Gestion.Grupos.ActualizarGrupo;
@@ -61,11 +62,10 @@ public static class GestionFachada
             {
                 var consulta = (filtros ?? new()).Aplicar();
                 // La visibilidad sale de la sesión, nunca de lo que envíe el navegador.
-                consulta.UsuarioEntidadId = sesion.EsAdministrador() ? null : sesion.ObtenerUsuarioEntidadId();
-                consulta.UsuarioEntidadEmail = sesion.EsAdministrador() ? null : sesion.ObtenerEmailSesion();
+                consulta.FirmanteEmail = sesion.ObtenerEmailSesion();
                 return RespuestasGestion.Ok((await manejador.EjecutarAsync(consulta, ct)).APagina(s => s.AItem()));
             })
-            .WithName("Gestion_Solicitud_GetByFilters").WithSummary("Consulta paginada de solicitudes (filtros de seguridad por grupos para no administradores).");
+            .WithName("Gestion_Solicitud_GetByFilters").WithSummary("Consulta paginada de solicitudes (solo aquellas en las que el usuario es firmante).");
 
         g.MapGet("/Solicitud/Buscar/Unico/Guid", async (string guid, ClaimsPrincipal sesion, AccesoSolicitudManejador acceso, BuscarSolicitudBasicaManejador manejador, CancellationToken ct) =>
             {
@@ -224,6 +224,8 @@ public static class GestionFachada
 
         var admin = g.MapGroup("").RequireAuthorization(Sesion.PoliticaAdministrador);
 
+        MapAdministracionEntidades(admin);
+
         admin.MapGet("/BuscarPorGrupo", async (int grupoId, BuscarEntidadesPorGrupoManejador manejador, CancellationToken ct) =>
             RespuestasGestion.Ok((await manejador.EjecutarAsync(grupoId, ct)).Select(e => e.AContrato()).ToList()))
             .WithName("Gestion_Entidad_BuscarPorGrupo").WithSummary("Entidades asignadas a un grupo.");
@@ -231,5 +233,41 @@ public static class GestionFachada
         admin.MapGet("/BuscarNoAsignadasPorGrupo", async (int grupoId, BuscarEntidadesNoAsignadasPorGrupoManejador manejador, CancellationToken ct) =>
             RespuestasGestion.Ok((await manejador.EjecutarAsync(grupoId, ct)).Select(e => e.AContrato()).ToList()))
             .WithName("Gestion_Entidad_BuscarNoAsignadasPorGrupo").WithSummary("Entidades no asignadas a un grupo.");
+    }
+
+    private static void MapAdministracionEntidades(RouteGroupBuilder g)
+    {
+        g.MapPost("/GetByFilters", async ([FromBody] EntidadFiltrosDto filtros, AdministrarEntidadesManejador manejador, CancellationToken ct) =>
+            RespuestasGestion.Ok((await manejador.BuscarAsync(filtros ?? new(), ct)).APagina(e => e)))
+            .WithName("Gestion_Entidad_GetByFilters").WithSummary("Listado paginado de entidades.");
+
+        g.MapGet("/GetById", async (Guid id, AdministrarEntidadesManejador manejador, CancellationToken ct) =>
+            RespuestasGestion.Ok(await manejador.ObtenerAsync(id, ct)))
+            .WithName("Gestion_Entidad_GetById").WithSummary("Una entidad.");
+
+        g.MapGet("/Aplicaciones", async (AdministrarEntidadesManejador manejador, CancellationToken ct) =>
+            RespuestasGestion.Ok(await manejador.AplicacionesAsync(ct)))
+            .WithName("Gestion_Entidad_Aplicaciones").WithSummary("Aplicaciones disponibles para una entidad.");
+
+        g.MapPost("/Crear", async ([FromBody] EntidadGuardarDto cuerpo, AdministrarEntidadesManejador manejador, CancellationToken ct) =>
+            {
+                await manejador.CrearAsync(cuerpo ?? new(), ct);
+                return RespuestasGestion.Escritura("Entidad creada correctamente.");
+            })
+            .WithName("Gestion_Entidad_Crear").WithSummary("Crea una entidad.");
+
+        g.MapPut("/Actualizar", async ([FromBody] EntidadGuardarDto cuerpo, AdministrarEntidadesManejador manejador, CancellationToken ct) =>
+            {
+                await manejador.ActualizarAsync(cuerpo ?? new(), ct);
+                return RespuestasGestion.Escritura("Entidad actualizada correctamente.");
+            })
+            .WithName("Gestion_Entidad_Actualizar").WithSummary("Actualiza una entidad.");
+
+        g.MapDelete("/Eliminar", async (Guid id, AdministrarEntidadesManejador manejador, CancellationToken ct) =>
+            {
+                await manejador.EliminarAsync(id, ct);
+                return RespuestasGestion.Escritura("Entidad eliminada correctamente.");
+            })
+            .WithName("Gestion_Entidad_Eliminar").WithSummary("Elimina (lógicamente) una entidad.");
     }
 }

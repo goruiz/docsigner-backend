@@ -11,6 +11,8 @@ public class IniciarSesionSolicitudDto
 
 public sealed record UsuarioSesionDto(int Id, string Email, string Nombres, string Apellidos, string Rol);
 
+public sealed record MenuSesionDto(string Descripcion, string Icono, string Ruta);
+
 public sealed record IniciarSesionRespuestaDto(string Token, DateTime ExpiraEn, UsuarioSesionDto Usuario);
 
 /// <summary>Al entrar solo se valida el formato: la política de contraseñas se aplica al crearlas.</summary>

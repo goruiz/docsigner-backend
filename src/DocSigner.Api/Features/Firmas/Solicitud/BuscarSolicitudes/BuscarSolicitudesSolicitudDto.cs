@@ -3,6 +3,9 @@ namespace DocSigner.Features.Firmas.Solicitud.BuscarSolicitudes;
 /// <summary>Filtros opcionales de busqueda de solicitudes.</summary>
 public class BuscarSolicitudesSolicitudDto
 {
+    /// <summary>Restringe a las solicitudes en las que este correo es firmante.</summary>
+    public string FirmanteEmail { get; set; }
+
     public Guid? EstadoId { get; set; }
     public Guid? EntidadId { get; set; }
     public Guid? TipoId { get; set; }

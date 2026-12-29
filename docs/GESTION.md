@@ -1,7 +1,7 @@
 # Módulo Gestión
 
 Soporta el portal interno (frontend): usuarios con permiso de visualización, grupos de entidades/usuarios y la consulta de solicitudes
-con restricción por grupos. El contrato HTTP exacto que consume el frontend está en su `docs/CONTRATO_API.md`; este documento describe cómo
+limitada a las solicitudes en las que el usuario es firmante. El contrato HTTP exacto que consume el frontend está en su `docs/CONTRATO_API.md`; este documento describe cómo
 lo cumple el backend, el esquema de tablas nuevo y las suposiciones tomadas donde el contrato no decía nada.
 
 ## Estructura
@@ -28,7 +28,7 @@ Esquema `DocSigner`. Son las cinco tablas del módulo.
 
 | Tabla | Columnas | Restricciones |
 |---|---|---|
-| `PermisoVisualizacion` | `Id` int (sin identidad), `Descripcion` nvarchar(100) NOT NULL | PK; índice único en `Descripcion`. Siembra (`HasData`): 1 = Visualizador, 2 = Administrador |
+| `PermisoVisualizacion` | `Id` int (sin identidad), `Descripcion` nvarchar(100) NOT NULL | PK; índice único en `Descripcion`. Siembra (`HasData`): 1 = Usuario, 2 = Administrador |
 | `UsuarioEntidad` | `Id` int identidad, `Nombres`/`Apellidos`/`Email` nvarchar(200) NOT NULL, `PermisoVisualizacionId` int, `EstaActivo` bit, auditoría, borrado lógico | FK a `PermisoVisualizacion` (NO ACTION); índice único filtrado `UX_UsuarioEntidad_Email` sobre `Email` `WHERE [EsEliminado] = 0` |
 | `Grupo` | `Id` int identidad, `NombreGrupo` nvarchar(200) NOT NULL, `EstaActivo` bit, auditoría, borrado lógico | PK |
 | `GrupoEntidad` | `Id` int identidad, `GrupoId`, `EntidadId` (uniqueidentifier, FK a `Entidad`), `ConexionActiva` bit, auditoría | FK a `Grupo` y `Entidad` (NO ACTION); índice único `(GrupoId, EntidadId)` |
@@ -40,7 +40,7 @@ Notas:
 - La migración se aplicó y probó contra SQL Server (LocalDB) al arrancar la API en Development (ver "Verificación").
 - **Siembra del catálogo de permisos**: `HasData` es idempotente por clave primaria y forma parte de la migración. Los ids replican
   `ConstantesNegocio.PermisosDeVisualizacion` (Normal = 1, Administrador = 2); la descripción del 1 es
-  "Visualizador" (la que muestra el contrato) y la del 2 "Administrador" (comparación exacta en el frontend).
+  "Usuario" (la que muestra el contrato) y la del 2 "Administrador" (comparación exacta en el frontend).
 
 ## Identificadores públicos de catálogos
 
@@ -87,13 +87,17 @@ validación/negocio: `{ mensaje, errores? }` con 400/404 (middleware global).
 Las escrituras responden HTTP 200 `{ datos: null, codigo: 200, mensaje }` (el frontend solo mira el estado HTTP).
 El test `ContratoGestionPruebas` valida que estas 25 rutas existen con su verbo y que la fachada no expone ninguna otra.
 
+## Menú por perfil
+
+`PerfilMenu` relaciona cada perfil (`PermisoVisualizacion`) con sus opciones de `Menu` (ver `MenusIniciales`). `GET /api/docsigner/auth/menu` devuelve
+las del usuario de la sesión. Usuario: Consulta de Solicitudes. Administrador: además Nueva solicitud, Administración de usuarios y Entidades. El portal no tiene pantalla de grupos.
+
 ## Consulta de solicitudes (`Solicitud/GetByFilters`)
 
 1. Valida (`ConsultarSolicitudesValidador`): `page >= 0`, `pageSize` entre 0 y 200, `fechaInicio <= fechaFin`.
 2. Filtra por `estadoId`/`entidadId`/`tipoId` (`Guid`).
-3. Si llegan `UsuarioEntidadId`/`UsuarioEntidadEmail` calcula las entidades permitidas (`ObtenerEntidadesPermitidasPorUsuarioManejador`): las entidades
-   con asignación activa en los grupos activos y no eliminados a los que el usuario pertenece con asignación activa. Si el usuario es administrador no hay
-   restricción; si no existe, está inactivo/eliminado o id y correo no coinciden, el resultado es vacío.
+3. Devuelve solo las solicitudes cuyo correo, o el de alguno de sus firmantes, es el de la sesión (también para el administrador). Los grupos no
+   intervienen. Los filtros `UsuarioEntidadId`/`UsuarioEntidadEmail` que envíe el navegador se ignoran.
 4. Delega en `BuscarSolicitudesManejador.EjecutarPaginadoAsync` (nuevo, parámetros opcionales; `EjecutarAsync` y su endpoint `/api/docsigner/solicitud`
    no cambian): conteo y `Skip/Take` en base de datos, orden `FechaIngreso` descendente y `Id` para un orden estable. Un solo viaje adicional carga los
    firmantes (`detalles`) de la página.
@@ -133,5 +137,5 @@ el flujo permisos → crear usuario → crear grupo → asignar entidad y usuari
 | S-08 | Los nombres de grupo no son únicos (el contrato no lo pide). No se impide eliminar al último administrador. |
 | S-09 | `GetByFilters` de usuarios y grupos se ordena por `id` (el frontend no envía orden). `pageSize` máximo 200. |
 | S-10 | `Solicitud/Buscar/Unico/Guid` interpreta el guid primero como `IdDependiente` (flujo de notificaciones) y si no, como id de solicitud; `parametros` se devuelve `{}` porque el modelo no almacena parámetros de evento. |
-| S-11 | Ids de permisos definidos en `ConstantesNegocio.PermisosDeVisualizacion` (1 Visualizador, 2 Administrador); el ejemplo del contrato (1 Administrador) es ilustrativo, el frontend compara por descripción. |
+| S-11 | Ids de permisos definidos en `ConstantesNegocio.PermisosDeVisualizacion` (1 Usuario, 2 Administrador); el ejemplo del contrato (1 Administrador) es ilustrativo, el frontend compara por descripción. |
 | S-12 | Las operaciones de escritura responden HTTP 200 (no 201) con `datos: null`. |

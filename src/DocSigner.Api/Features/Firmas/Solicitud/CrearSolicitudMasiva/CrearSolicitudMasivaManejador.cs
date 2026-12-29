@@ -94,7 +94,7 @@ public class CrearSolicitudMasivaManejador(
 
         await using var dbContext = await fabricaContexto.CrearDbContextDocSignerAsync();
 
-        var entidad = await dbContext.EntidadesFirma.FirstOrDefaultAsync(e => e.Id == item.EntidadId)
+        var entidad = await dbContext.EntidadesFirma.FirstOrDefaultAsync(e => e.Id == item.EntidadId && !e.EsEliminado)
             ?? throw new NotFoundAppException("No se encontro la entidad de firma especificada.");
 
         if (item.SolicitudId.HasValue

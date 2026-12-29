@@ -15,7 +15,7 @@ public class BuscarSolicitudesManejador(IFabricaContextoBaseDatos fabricaContext
     {
         await using var dbContext = await fabricaContexto.CrearDbContextDocSignerAsync();
 
-        var consulta = AplicarFiltros(dbContext.Solicitudes.AsNoTracking(), filtros);
+        var consulta = AplicarFiltros(dbContext, filtros);
 
         return await consulta
             .OrderByDescending(s => s.FechaIngreso)
@@ -48,7 +48,7 @@ public class BuscarSolicitudesManejador(IFabricaContextoBaseDatos fabricaContext
 
         await using var dbContext = await fabricaContexto.CrearDbContextDocSignerAsync();
 
-        var consulta = AplicarFiltros(dbContext.Solicitudes.AsNoTracking(), filtros);
+        var consulta = AplicarFiltros(dbContext, filtros);
         var total = await consulta.CountAsync(cancellationToken);
 
         var elementos = await consulta
@@ -109,8 +109,13 @@ public class BuscarSolicitudesManejador(IFabricaContextoBaseDatos fabricaContext
         return new ResultadoPaginado<BuscarSolicitudesPaginadoRespuestaDto>(total, paginaNormalizada, tamano, elementos);
     }
 
-    private static IQueryable<SolicitudEntidad> AplicarFiltros(IQueryable<SolicitudEntidad> consulta, BuscarSolicitudesSolicitudDto filtros)
+    private static IQueryable<SolicitudEntidad> AplicarFiltros(BddDocSignerContext db, BuscarSolicitudesSolicitudDto filtros)
     {
+        var consulta = db.Solicitudes.AsNoTracking();
+
+        if (filtros.FirmanteEmail is not null)
+            consulta = consulta.DeFirmante(db, filtros.FirmanteEmail);
+
         if (filtros.EstadoId.HasValue)
             consulta = consulta.Where(s => s.EstadoId == filtros.EstadoId.Value);
 

@@ -82,7 +82,7 @@ public sealed class PipelineApiPruebas : IDisposable
         var nombres = entradas.Select(e => e.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName).Where(n => n is not null).ToList();
         Assert.Equal(nombres.Count, nombres.Distinct().Count());
         // Rutas de la API: Firmas, Gestion, firma masiva, firma publica y los diagnosticos de Eclisoft y correo (solo Development); sin las de ETL ni migracion de almacen, ya eliminadas.
-        Assert.Equal(79, entradas.Count(e => e.RoutePattern.RawText!.StartsWith("/api/", StringComparison.Ordinal)));
+        Assert.Equal(80, entradas.Count(e => e.RoutePattern.RawText!.StartsWith("/api/", StringComparison.Ordinal)));
     }
 
     [Fact]

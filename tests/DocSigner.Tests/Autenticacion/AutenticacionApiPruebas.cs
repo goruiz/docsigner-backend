@@ -26,7 +26,7 @@ public sealed class AutenticacionApiPruebas : IDisposable
         await using var db = await fabrica.Fabrica.CrearDbContextDocSignerAsync();
         if (!db.PermisosVisualizacion.Any())
             db.PermisosVisualizacion.AddRange(
-                new PermisoVisualizacion { Id = 1, Descripcion = PermisoVisualizacion.DescripcionVisualizador },
+                new PermisoVisualizacion { Id = 1, Descripcion = PermisoVisualizacion.DescripcionUsuario },
                 new PermisoVisualizacion { Id = 2, Descripcion = PermisoVisualizacion.DescripcionAdministrador });
         var usuario = new UsuarioEntidad { Nombres = "Ana", Apellidos = "Paz", Email = email, PermisoVisualizacionId = permisoId, EstaActivo = activo };
         if (contrasena is not null) Contrasenas.Asignar(usuario, contrasena);
@@ -131,6 +131,21 @@ public sealed class AutenticacionApiPruebas : IDisposable
 
         Assert.Equal(HttpStatusCode.OK,
             (await cliente.GetAsync("/Gestion/UsuarioEntidad/ObtenerPermisosByEmail?email=visor@test.example")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(1, "Consulta de Solicitudes")]
+    [InlineData(2, "Consulta de Solicitudes,Nueva solicitud,Administración de usuarios,Entidades")]
+    public async Task Menu_DependeDelPerfil(int perfil, string esperado)
+    {
+        await using (var db = await fabrica.Fabrica.CrearDbContextDocSignerAsync())
+            await db.Database.EnsureCreatedAsync(); // siembra perfiles y menús
+        await CrearUsuarioAsync("alguien@test.example", permisoId: perfil);
+        await AutorizarAsync("alguien@test.example");
+
+        var menu = await cliente.GetFromJsonAsync<JsonElement>("/api/docsigner/auth/menu");
+
+        Assert.Equal(esperado, string.Join(",", menu.EnumerateArray().Select(m => m.GetProperty("descripcion").GetString())));
     }
 
     [Fact]
