@@ -64,6 +64,7 @@ using DocSigner.Features.Firmas.Solicitud.SolicitudDetalle.ObtenerSolicitudDetal
 using DocSigner.Features.Firmas.Solicitud.WebhookConfirmacionFirma;
 using DocSigner.Features.Firmas.SolicitudDetalle.Reenviar;
 using DocSigner.Features.Firmas.Tipo.ObtenerTodosTipos;
+using DocSigner.Features.Firmas.Turnos;
 using DocSigner.Features.Firmas.UsuarioPortal.Menu.ObtenerTodos;
 using DocSigner.Features.Firmas.UsuarioPortal.Usuario.CambiarEstadoUsuarioPortal;
 using DocSigner.Features.Firmas.UsuarioPortal.Usuario.ModificarUsuarioPortal;
@@ -219,6 +220,9 @@ public static class FirmasModule
         grupoSolicitudDetalle.MapReenviarSolicitudDetallePuntoEntrada();
         grupoSolicitudDetalle.MapFirmarSolicitudDetallePuntoEntrada();
         grupoSolicitudDetalle.MapEnviarSolicitudDetallePuntoEntrada();
+
+        var grupoFirmaTurnos = api.MapGroup("/docsigner/firma-turnos").WithTags("DocSigner - Firma por turnos");
+        grupoFirmaTurnos.MapFirmaTurnosPuntoEntrada();
 
         var grupoFirmaPublica = api.MapGroup("/docsigner/firma-publica").WithTags("DocSigner - Firma publica");
         grupoFirmaPublica.MapFirmaPublicaPuntoEntrada();

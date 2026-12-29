@@ -4,6 +4,8 @@ Son independientes; no cambian `/api/docsigner/solicitud/*` ni `/Gestion/*`. Raz
 
 `{id}` es el `Id` de la solicitud original (el del enlace). Estado deducido: existe una fila hija (`IdDependiente = id`) Firmado, Rechazado o Cancelado → `Firmada`/`Rechazada`/`Anulada`; si no, la original: `Guardado/Enviado` y `SolicitudValida = 0` → `Vencida` si pasó `FechaVigencia` (hora de Ecuador) o `Pendiente`; otro caso → `NoDisponible`. Maestras o GUID desconocidos → 404.
 
+Si `{id}` es el de un firmante por turnos (`SolicitudDetalle` original) se atiende con `FirmaPublicaTurnoManejador`: la consulta agrega `turno` y `totalFirmantes`, existe el estado `EnEspera` (todavía no le toca: sin documentos ni acciones) y no se admite firma con `.p12`. Ver `FIRMA_TURNOS.md`.
+
 | Método | Ruta | Respuesta |
 |---|---|---|
 | GET | `/{id}` | `{ id, estado, entidad, nombreFirmante, identificacionEnmascarada, emailEnmascarado, fechaVigencia, fechaResultado, motivoRechazo, requiereOtp, puedeFirmar, permiteFirmaProveedor, permiteFirmaP12, documentos[{id,nombre,extension}] }` (`Cache-Control: no-store`) |

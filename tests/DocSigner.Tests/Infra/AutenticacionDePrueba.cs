@@ -41,7 +41,8 @@ public sealed class AutenticacionDePrueba(IOptionsMonitor<AuthenticationSchemeOp
         var visor = Request.Headers[CabeceraId].ToString();
         var identidad = new ClaimsIdentity(
             visor.Length == 0
-                ? [new Claim(Sesion.ClaimUsuarioEntidad, IdAdministrador.ToString()), new Claim(Sesion.ClaimEmail, "admin@docsigner.example"), new Claim(Sesion.ClaimRol, "Administrador")]
+                ? [new Claim(Sesion.ClaimUsuarioEntidad, IdAdministrador.ToString()), new Claim(Sesion.ClaimId, Sesion.IdAuditoria(IdAdministrador).ToString()),
+                    new Claim(Sesion.ClaimEmail, "admin@docsigner.example"), new Claim(Sesion.ClaimRol, "Administrador")]
                 : [new Claim(Sesion.ClaimUsuarioEntidad, visor), new Claim(Sesion.ClaimEmail, Request.Headers[CabeceraEmail].ToString()),
                     new Claim(Sesion.ClaimRol, "Usuario")],
             Esquema, Sesion.ClaimEmail, Sesion.ClaimRol);

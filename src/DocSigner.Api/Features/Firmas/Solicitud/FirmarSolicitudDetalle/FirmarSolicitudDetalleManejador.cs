@@ -247,7 +247,8 @@ public class FirmarSolicitudDetalleManejador(
         if (!autenticacion.Exitoso || string.IsNullOrEmpty(autenticacion.Datos?.IdToken))
             throw new ReglaNegocioException($"Fallo la autenticacion en ECLISOFT: {autenticacion.Mensaje}");
 
-        autenticacion.Datos.Otp = credencialAutenticacion.Otp;
+        // Como en la firma individual: el de la credencial y, si está vacío, el que digitó el firmante.
+        autenticacion.Datos.Otp = ReglasEclisoft.ElegirOtp(credencialAutenticacion.Otp, solicitud.OTP);
         var token = autenticacion.Datos.IdToken;
 
         var credencialCrearSolicitud = await BuscarCredencialAsync(IdentificadorCrearSolicitud, cancellationToken);

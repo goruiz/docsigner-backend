@@ -1386,6 +1386,30 @@ namespace DocSigner.Infrastructure.Persistence.Migrations
                             Icono = "pi pi-building",
                             Orden = 5,
                             Ruta = "/gestion-entidades-docsigner"
+                        },
+                        new
+                        {
+                            Id = new Guid("6d656e75-0000-0000-0000-000000000006"),
+                            Acronimo = "TURNOS",
+                            CreadoPor = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Descripcion = "Firma por turnos",
+                            EsEliminado = false,
+                            FechaCreacion = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            Icono = "pi pi-sort-numeric-down",
+                            Orden = 6,
+                            Ruta = "/solicitudes-turnos-docsigner"
+                        },
+                        new
+                        {
+                            Id = new Guid("6d656e75-0000-0000-0000-000000000007"),
+                            Acronimo = "CERTIFICADOS",
+                            CreadoPor = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Descripcion = "Certificados de la empresa",
+                            EsEliminado = false,
+                            FechaCreacion = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            Icono = "pi pi-verified",
+                            Orden = 7,
+                            Ruta = "/gestion-certificados-docsigner"
                         });
                 });
 
@@ -1640,6 +1664,16 @@ namespace DocSigner.Infrastructure.Persistence.Migrations
                         {
                             PermisoVisualizacionId = 2,
                             MenuId = new Guid("6d656e75-0000-0000-0000-000000000005")
+                        },
+                        new
+                        {
+                            PermisoVisualizacionId = 2,
+                            MenuId = new Guid("6d656e75-0000-0000-0000-000000000006")
+                        },
+                        new
+                        {
+                            PermisoVisualizacionId = 2,
+                            MenuId = new Guid("6d656e75-0000-0000-0000-000000000007")
                         });
                 });
 

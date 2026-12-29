@@ -35,8 +35,11 @@ Aplicación independiente: frontend, backend y base de datos SQL Server propios.
 - Compilación del backend y migración `Inicial` aplicada contra una SQL Server LocalDB vacía (25 tablas; solo estados, tipos y permisos sembrados).
 - Flujo de firma extremo a extremo contra el simulador + SQL Server LocalDB (verificación previa a los últimos cambios de contrato).
 
+- Firma por turnos (2026-12-29): 257 pruebas de backend y 211 de frontend; recorrido real con LocalDB, simulador y navegador. Ver `docs/FIRMA_TURNOS.md`.
+
 **NO verificado**
 - Firma con Eclisoft real.
+- Sello de la empresa con el servicio `FIRMARDOCUMENTOQR`.
 - Entrega real de correos por SMTP.
 - Tests contra SQL Server real (los tests usan InMemory: no validan índices filtrados ni restricciones).
 - Visor de PDF en navegador de escritorio y móvil.
@@ -55,7 +58,7 @@ Aplicación independiente: frontend, backend y base de datos SQL Server propios.
 10. Confirmar con producto las suposiciones S-01 a S-12 de `docs/GESTION.md`.
 11. Validar servicios externos: Azure Service Bus (pre-firma y reprocesos), gestor documental, CRM, microservicio de clientes, Gotenberg, contrato del webhook (provisional).
 12. CI/CD, Docker y observabilidad (nada existe aún).
-13. Menores: firma masiva por detalle no cubierta en página pública; eliminar usuario/grupo sin confirmación.
+13. Menores: los enlaces de la API de firma masiva por detalle se atienden igual que los de turnos (sin probar con datos creados por esa API); eliminar usuario/grupo sin confirmación.
 
 ## 7. Cómo ejecutar y probar
 ```powershell

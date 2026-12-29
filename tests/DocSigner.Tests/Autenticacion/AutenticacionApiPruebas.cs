@@ -135,7 +135,7 @@ public sealed class AutenticacionApiPruebas : IDisposable
 
     [Theory]
     [InlineData(1, "Consulta de Solicitudes")]
-    [InlineData(2, "Consulta de Solicitudes,Nueva solicitud,Administración de usuarios,Entidades")]
+    [InlineData(2, "Consulta de Solicitudes,Nueva solicitud,Administración de usuarios,Entidades,Firma por turnos,Certificados de la empresa")]
     public async Task Menu_DependeDelPerfil(int perfil, string esperado)
     {
         await using (var db = await fabrica.Fabrica.CrearDbContextDocSignerAsync())

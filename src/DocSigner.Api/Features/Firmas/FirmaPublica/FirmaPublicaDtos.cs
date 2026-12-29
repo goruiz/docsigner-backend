@@ -14,7 +14,9 @@ public enum EstadoFirmaPublica
     /// <summary>Pasó la fecha de vigencia sin resultado.</summary>
     Vencida,
     /// <summary>Existe pero ya no admite acciones (enlace invalidado o en un estado intermedio).</summary>
-    NoDisponible
+    NoDisponible,
+    /// <summary>Firma por turnos: todavía no le toca.</summary>
+    EnEspera
 }
 
 /// <summary>Documento listado para el firmante (sin binario).</summary>
@@ -45,6 +47,9 @@ public sealed class FirmaPublicaDto
     public required bool PermiteFirmaProveedor { get; init; }
     /// <summary>Se puede firmar con un certificado .p12 propio.</summary>
     public required bool PermiteFirmaP12 { get; init; }
+    /// <summary>Firma por turnos: posición del firmante; nulo en una solicitud individual.</summary>
+    public int? Turno { get; init; }
+    public int? TotalFirmantes { get; init; }
     public required List<DocumentoFirmaPublicaDto> Documentos { get; init; }
 }
 

@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using DocSigner.Core.Excepciones;
+using DocSigner.Features.Firmas.Turnos;
 using Microsoft.AspNetCore.Mvc;
 
 namespace DocSigner.Features.Firmas.FirmaPublica;
@@ -18,10 +19,12 @@ public static class FirmaPublicaPuntoEntrada
 
     public static RouteGroupBuilder MapFirmaPublicaPuntoEntrada(this RouteGroupBuilder grupo)
     {
-        grupo.MapGet("/{id:guid}", async (Guid id, ConsultarFirmaPublicaManejador manejador, HttpContext http, CancellationToken ct) =>
+        grupo.MapGet("/{id:guid}", async (Guid id, ConsultarFirmaPublicaManejador manejador, FirmaPublicaTurnoManejador turnos, HttpContext http, CancellationToken ct) =>
             {
                 http.Response.Headers.CacheControl = "no-store";
-                return Results.Ok(await manejador.EjecutarAsync(id, ct));
+                return Results.Ok(await turnos.EsTurnoAsync(id, ct)
+                    ? await turnos.ConsultarAsync(id, ct)
+                    : await manejador.EjecutarAsync(id, ct));
             })
             .AllowAnonymous()
             .WithName("ConsultarFirmaPublica")
@@ -29,9 +32,12 @@ public static class FirmaPublicaPuntoEntrada
             .Produces<FirmaPublicaDto>()
             .Produces(StatusCodes.Status404NotFound);
 
-        grupo.MapGet("/{id:guid}/documentos/{documentoId:guid}", async (Guid id, Guid documentoId, bool? descargar, DescargarDocumentoFirmaPublicaManejador manejador, HttpContext http, CancellationToken ct) =>
+        grupo.MapGet("/{id:guid}/documentos/{documentoId:guid}", async (Guid id, Guid documentoId, bool? descargar, DescargarDocumentoFirmaPublicaManejador manejador,
+                FirmaPublicaTurnoManejador turnos, HttpContext http, CancellationToken ct) =>
             {
-                var (contenido, nombre) = await manejador.EjecutarAsync(id, documentoId, ct);
+                var (contenido, nombre) = await turnos.EsTurnoAsync(id, ct)
+                    ? await turnos.DocumentoAsync(id, documentoId, ct)
+                    : await manejador.EjecutarAsync(id, documentoId, ct);
                 http.Response.Headers.CacheControl = "no-store";
                 // Sin nombre de archivo el navegador lo muestra en línea (visor embebido); con descargar=true se fuerza la descarga.
                 return descargar == true
@@ -44,8 +50,10 @@ public static class FirmaPublicaPuntoEntrada
             .Produces(StatusCodes.Status200OK, contentType: "application/pdf")
             .Produces(StatusCodes.Status404NotFound);
 
-        grupo.MapPost("/{id:guid}/firmar", async (Guid id, FirmarFirmaPublicaSolicitudDto cuerpo, FirmarFirmaPublicaManejador manejador, CancellationToken ct) =>
-                Results.Ok(await manejador.EjecutarAsync(id, cuerpo, ct)))
+        grupo.MapPost("/{id:guid}/firmar", async (Guid id, FirmarFirmaPublicaSolicitudDto cuerpo, FirmarFirmaPublicaManejador manejador, FirmaPublicaTurnoManejador turnos, CancellationToken ct) =>
+                Results.Ok(await turnos.EsTurnoAsync(id, ct)
+                    ? await turnos.FirmarAsync(id, cuerpo, ct)
+                    : await manejador.EjecutarAsync(id, cuerpo, ct)))
             .AllowAnonymous()
             .WithName("FirmarFirmaPublica")
             .WithSummary("Firma la solicitud del enlace. 400 si no es firmable o falta aceptación/OTP, 404 si no existe, 503 si hay una firma en curso.")
@@ -87,8 +95,10 @@ public static class FirmaPublicaPuntoEntrada
             .Produces(StatusCodes.Status429TooManyRequests)
             .Produces(StatusCodes.Status503ServiceUnavailable);
 
-        grupo.MapPost("/{id:guid}/rechazar", async (Guid id, RechazarFirmaPublicaSolicitudDto cuerpo, RechazarFirmaPublicaManejador manejador, CancellationToken ct) =>
-                Results.Ok(await manejador.EjecutarAsync(id, cuerpo, ct)))
+        grupo.MapPost("/{id:guid}/rechazar", async (Guid id, RechazarFirmaPublicaSolicitudDto cuerpo, RechazarFirmaPublicaManejador manejador, FirmaPublicaTurnoManejador turnos, CancellationToken ct) =>
+                Results.Ok(await turnos.EsTurnoAsync(id, ct)
+                    ? await turnos.RechazarAsync(id, cuerpo, ct)
+                    : await manejador.EjecutarAsync(id, cuerpo, ct)))
             .AllowAnonymous()
             .WithName("RechazarFirmaPublica")
             .WithSummary("Rechaza la solicitud del enlace indicando el motivo (máx. 300 caracteres).")
