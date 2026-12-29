@@ -64,6 +64,44 @@ public sealed class GestionFachadaApiPruebas : IDisposable
         Assert.Equal(HttpStatusCode.Forbidden, (await cliente.GetAsync($"/Gestion/Entidad/GetById?id={entidadUno}")).StatusCode);
     }
 
+    [Fact]
+    public async Task UsuarioFirmas_UnaLineaPorSolicitudYSoloParaAdministrador()
+    {
+        var ids = await SembrarSolicitudesAsync();
+        var usuario = await CrearUsuarioAsync("firmante@ejemplo.test");
+        var otro = await CrearUsuarioAsync("otro@ejemplo.test", nombres: "Otro");
+
+        // La firma crea un registro hijo: la original y la hija son una sola solicitud.
+        await using (var db = await fabrica.Fabrica.CrearDbContextDocSignerAsync())
+        {
+            var original = await db.Solicitudes.FirstAsync(s => s.Id == ids[2]);
+            original.Email = "firmante@ejemplo.test";
+            original.IdDependiente = original.Id;
+            original.FechaVigencia = new DateTime(2099, 1, 1);
+            db.Solicitudes.Add(new SolicitudEntidad
+            {
+                Id = Guid.NewGuid(), IdDependiente = original.Id, EntidadId = original.EntidadId, EstadoId = estadoFirmado,
+                Identificacion = original.Identificacion, Celular = original.Celular, Email = original.Email,
+                FechaIngreso = new DateTime(2026, 3, 20, 8, 0, 0), FechaVigencia = new DateTime(2099, 1, 1), SignUuid = "u", DocId = "d"
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var datos = Envoltura(await OkAsync(HttpMethod.Get, $"/Gestion/UsuarioEntidad/Firmas?usuarioId={usuario}"));
+        var solicitudes = datos.GetProperty("solicitudes").EnumerateArray().ToList();
+        Assert.Equal(2, solicitudes.Count); // la recién firmada y la primera, donde es firmante adicional
+        Assert.Equal("Firmada", solicitudes[0].GetProperty("situacion").GetString());
+        Assert.Equal("2026-03-20T08:00:00", solicitudes[0].GetProperty("fechaFirma").GetString());
+
+        var documento = solicitudes[1].GetProperty("documentoId").GetString();
+        Assert.Equal(ids[0].ToString(), documento);
+        Assert.Equal(2, (await OkAsync(HttpMethod.Get, $"/Gestion/UsuarioEntidad/FirmasDocumento?usuarioId={usuario}&documentoId={documento}")).GetArrayLength());
+        Assert.Equal(0, (await OkAsync(HttpMethod.Get, $"/Gestion/UsuarioEntidad/FirmasDocumento?usuarioId={otro}&documentoId={documento}")).GetArrayLength());
+
+        AutenticacionDePrueba.ComoVisualizador(cliente, usuario, "firmante@ejemplo.test");
+        Assert.Equal(HttpStatusCode.Forbidden, (await cliente.GetAsync($"/Gestion/UsuarioEntidad/Firmas?usuarioId={usuario}")).StatusCode);
+    }
+
     private static StringContent Json(string json) => new(json, Encoding.UTF8, "application/json");
 
     private static void Propiedades(JsonElement elemento, params string[] esperadas) =>

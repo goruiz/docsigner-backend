@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DocSigner.Features.Gestion.UsuariosEntidad.BuscarUsuariosEntidad;
 
-/// <summary>Listado paginado (en base de datos) de usuarios no eliminados, ordenado por id.</summary>
+/// <summary>Listado paginado (en base de datos) de usuarios no eliminados, ordenado por apellidos y nombres.</summary>
 public class BuscarUsuariosEntidadManejador(IFabricaContextoBaseDatos fabricaContexto)
 {
     public async Task<ResultadoPaginado<UsuarioEntidadRespuestaDto>> EjecutarAsync(BuscarUsuariosEntidadSolicitudDto filtros, CancellationToken cancellationToken = default)
@@ -38,7 +38,7 @@ public class BuscarUsuariosEntidadManejador(IFabricaContextoBaseDatos fabricaCon
 
         var total = await consulta.CountAsync(cancellationToken);
         var elementos = await consulta
-            .OrderBy(u => u.Id)
+            .OrderBy(u => u.Apellidos).ThenBy(u => u.Nombres).ThenBy(u => u.Id)
             .ApplyPaging(pagina, tamano)
             .Select(u => new UsuarioEntidadRespuestaDto
             {

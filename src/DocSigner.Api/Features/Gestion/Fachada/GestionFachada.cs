@@ -26,6 +26,7 @@ using DocSigner.Features.Gestion.UsuariosEntidad.BuscarUsuariosNoAsignadosPorGru
 using DocSigner.Features.Gestion.UsuariosEntidad.BuscarUsuariosPorGrupo;
 using DocSigner.Features.Gestion.UsuariosEntidad.CrearUsuarioEntidad;
 using DocSigner.Features.Gestion.UsuariosEntidad.EliminarUsuarioEntidad;
+using DocSigner.Features.Gestion.UsuariosEntidad.FirmasUsuario;
 using DocSigner.Features.Gestion.UsuariosEntidad.ObtenerPermisosPorEmail;
 using DocSigner.Features.Gestion.UsuariosEntidad.ObtenerPermisosVisualizacion;
 using DocSigner.Features.Gestion.UsuariosEntidad.ObtenerUsuarioEntidadPorId;
@@ -113,6 +114,14 @@ public static class GestionFachada
         g.MapGet("/GetById", async (int id, ObtenerUsuarioEntidadPorIdManejador manejador, CancellationToken ct) =>
             RespuestasGestion.Ok((await manejador.EjecutarAsync(id, ct)).AContrato()))
             .WithName("Gestion_UsuarioEntidad_GetById").WithSummary("Un usuario.");
+
+        g.MapGet("/Firmas", async (int usuarioId, FirmasUsuarioManejador manejador, CancellationToken ct) =>
+            RespuestasGestion.Ok(await manejador.ObtenerAsync(usuarioId, ct)))
+            .WithName("Gestion_UsuarioEntidad_Firmas").WithSummary("Solicitudes y firmas de un usuario.");
+
+        g.MapGet("/FirmasDocumento", async (int usuarioId, Guid documentoId, FirmasUsuarioManejador manejador, CancellationToken ct) =>
+            RespuestasGestion.Arreglo(await manejador.DocumentosAsync(usuarioId, documentoId, ct)))
+            .WithName("Gestion_UsuarioEntidad_FirmasDocumento").WithSummary("PDFs (base64) de una solicitud de un usuario, sin envoltura.");
 
         g.MapPost("/Crear", async ([FromBody] UsuarioCrearContrato cuerpo, CrearUsuarioEntidadManejador manejador, CancellationToken ct) =>
             {

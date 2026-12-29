@@ -135,7 +135,7 @@ el flujo permisos → crear usuario → crear grupo → asignar entidad y usuari
 | S-06 | Un usuario inactivo (`EstaActivo = false`) no tiene permisos: `ObtenerPermisosByEmail` responde "sin permisos" y no ve solicitudes. |
 | S-07 | Para ver una solicitud, el usuario no administrador necesita que, en un mismo grupo activo, tanto su pertenencia como la entidad tengan `conexionActiva`. |
 | S-08 | Los nombres de grupo no son únicos (el contrato no lo pide). No se impide eliminar al último administrador. |
-| S-09 | `GetByFilters` de usuarios y grupos se ordena por `id` (el frontend no envía orden). `pageSize` máximo 200. |
+| S-09 | `GetByFilters` de usuarios se ordena por apellidos y nombres, y el de grupos por `id` (el frontend no envía orden). `pageSize` máximo 200. |
 | S-10 | `Solicitud/Buscar/Unico/Guid` interpreta el guid primero como `IdDependiente` (flujo de notificaciones) y si no, como id de solicitud; `parametros` se devuelve `{}` porque el modelo no almacena parámetros de evento. |
 | S-11 | Ids de permisos definidos en `ConstantesNegocio.PermisosDeVisualizacion` (1 Usuario, 2 Administrador); el ejemplo del contrato (1 Administrador) es ilustrativo, el frontend compara por descripción. |
 | S-12 | Las operaciones de escritura responden HTTP 200 (no 201) con `datos: null`. |
