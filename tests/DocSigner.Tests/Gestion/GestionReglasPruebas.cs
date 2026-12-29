@@ -1,6 +1,7 @@
 using DocSigner.Core.Excepciones;
 using DocSigner.Core.Seguridad;
 using DocSigner.Core.Utilitarios;
+using DocSigner.Features.Autenticacion;
 using DocSigner.Features.Firmas.Aplicacion;
 using DocSigner.Features.Firmas.Entidad;
 using DocSigner.Features.Firmas.Solicitud.BuscarSolicitudes;
@@ -22,6 +23,8 @@ using DocSigner.Infrastructure.Persistence.Desarrollo;
 using DocSigner.Tests.Infra;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace DocSigner.Tests.Gestion;
 
@@ -43,13 +46,15 @@ public sealed class GestionReglasPruebas
         await db.Database.EnsureCreatedAsync();
     }
 
-    private CrearUsuarioEntidadManejador CrearUsuario() => new(fabrica, new CrearUsuarioEntidadValidador(), usuario);
+    private readonly CorreoFalso correo = new();
+
+    private CrearUsuarioEntidadManejador CrearUsuario() => new(fabrica, new CrearUsuarioEntidadValidador(), usuario,
+        new CorreosDeAcceso(correo, Options.Create(new PortalOpciones())), NullLogger<CrearUsuarioEntidadManejador>.Instance);
     private ActualizarUsuarioEntidadManejador ActualizarUsuario() => new(fabrica, new ActualizarUsuarioEntidadValidador(), usuario);
     private CrearGrupoManejador CrearGrupo() => new(fabrica, new CrearGrupoValidador(), usuario);
 
     private static CrearUsuarioEntidadSolicitudDto Nuevo(string email = "ana@ejemplo.test", int permiso = 1) => new()
     {
-        Contrasena = "Clave-Segura-1",
         Nombres = "Ana", Apellidos = "Paz", Email = email, PermisoVisualizacionId = permiso, EstaActivo = true
     };
 
@@ -65,7 +70,6 @@ public sealed class GestionReglasPruebas
     {
         var resultado = new CrearUsuarioEntidadValidador().Validate(new CrearUsuarioEntidadSolicitudDto
         {
-            Contrasena = "Clave-Segura-1",
             Nombres = nombres, Apellidos = apellidos, Email = email, PermisoVisualizacionId = permiso
         });
 
@@ -80,7 +84,6 @@ public sealed class GestionReglasPruebas
         Assert.True(validador.Validate(Nuevo()).IsValid);
         Assert.False(validador.Validate(new CrearUsuarioEntidadSolicitudDto
         {
-            Contrasena = "Clave-Segura-1",
             Nombres = new string('a', 201), Apellidos = "Paz", Email = "a@b.test", PermisoVisualizacionId = 1
         }).IsValid);
     }

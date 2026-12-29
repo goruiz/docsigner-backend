@@ -32,6 +32,12 @@ public class ActualizarUsuarioEntidadManejador(
         {
             if (await ReglasUsuarioEntidad.ExisteEmailAsync(db, solicitud.Email, usuario.Id, cancellationToken))
                 throw ReglasUsuarioEntidad.EmailDuplicado(solicitud.Email);
+            if (ReglasUsuarioEntidad.NormalizarEmail(solicitud.Email) != ReglasUsuarioEntidad.NormalizarEmail(usuario.Email))
+            {
+                // Un enlace enviado al correo anterior no debe seguir sirviendo.
+                usuario.TokenRestablecimientoHash = null;
+                usuario.TokenRestablecimientoExpira = null;
+            }
             usuario.Email = solicitud.Email.Trim();
         }
 
@@ -43,7 +49,10 @@ public class ActualizarUsuarioEntidadManejador(
 
         if (solicitud.EstaActivo.HasValue) usuario.EstaActivo = solicitud.EstaActivo.Value;
 
-        if (solicitud.Contrasena is not null) Contrasenas.Asignar(usuario, solicitud.Contrasena);
+        // La que un administrador pone a otra persona es temporal.
+        if (solicitud.Contrasena is not null)
+            Contrasenas.Asignar(usuario, solicitud.Contrasena,
+                temporal: usuarioActual.ObtenerId() != Sesion.IdAuditoria(usuario.Id));
 
         usuario.FechaModificacion = FechaEcuador.Ahora;
         usuario.ModificadoPor = usuarioActual.ObtenerId();

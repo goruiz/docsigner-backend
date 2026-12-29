@@ -24,6 +24,7 @@ public class EntidadGuardarDto
     public string Descripcion { get; set; }
     public int MesesVigencia { get; set; }
     public bool RequiereOtp { get; set; }
+    public MetodoFirma MetodoFirma { get; set; }
     public string PosicionFirma { get; set; }
     public int Clase { get; set; }
     public int SubClase { get; set; }
@@ -47,7 +48,7 @@ public sealed class EntidadRespuestaDto : EntidadGuardarDto
     public static EntidadRespuestaDto Desde(EntidadFirmaEntidad e) => new()
     {
         Id = e.Id, AplicacionId = e.AplicacionId, Aplicacion = e.Aplicacion?.Descripcion, Descripcion = e.Descripcion,
-        MesesVigencia = e.MesesVigencia, RequiereOtp = e.Otp == 1, PosicionFirma = e.PosicionFirma, Clase = e.Clase,
+        MesesVigencia = e.MesesVigencia, RequiereOtp = e.Otp == 1, MetodoFirma = e.MetodoFirma, PosicionFirma = e.PosicionFirma, Clase = e.Clase,
         SubClase = e.SubClase, SubirGestorDocumental = e.SubirGestorDocumental == 1, TipoDocumento = e.TipoDocumento,
         TipoDocumentoEnvio = e.TipoDocumentoEnvio, TextoContenido = e.TextoContenido, TextoAceptacion = e.TextoAceptacion,
         TextoRechazo = e.TextoRechazo, TextoExpirado = e.TextoExpirado, TextoRecordatorio = e.TextoRecordatorio,
@@ -69,6 +70,7 @@ public class EntidadGuardarValidador : AbstractValidator<EntidadGuardarDto>
         RuleFor(x => x.PosicionFirma).MaximumLength(50).WithMessage("La posición de firma no puede superar 50 caracteres.")
             .Matches(PatronPosicion).WithMessage("La posición de firma son cuatro números: x, y, ancho, alto.")
             .When(x => !string.IsNullOrWhiteSpace(x.PosicionFirma), ApplyConditionTo.CurrentValidator);
+        RuleFor(x => x.MetodoFirma).IsInEnum().WithMessage("El método de firma no es válido.");
         RuleFor(x => x.TipoDocumento).MaximumLength(250).WithMessage("El tipo de documento no puede superar 250 caracteres.");
     }
 }
@@ -174,6 +176,7 @@ public class AdministrarEntidadesManejador(
         e.AplicacionId = d.AplicacionId;
         e.MesesVigencia = d.MesesVigencia;
         e.Otp = d.RequiereOtp ? 1 : 0;
+        e.MetodoFirma = d.MetodoFirma;
         e.PosicionFirma = Texto(d.PosicionFirma);
         e.Clase = d.Clase;
         e.SubClase = d.SubClase;

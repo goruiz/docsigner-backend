@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using DocSigner.Features.Gestion.Dominio;
 using FluentValidation;
 using Microsoft.AspNetCore.Identity;
@@ -24,9 +25,33 @@ public static class Contrasenas
             .Matches(@"\p{Ll}").WithMessage("La contraseña debe incluir una letra minúscula.")
             .Matches(@"\d").WithMessage("La contraseña debe incluir un número.");
 
-    /// <summary>Guarda el hash, desbloquea la cuenta e invalida las sesiones abiertas.</summary>
-    public static void Asignar(UsuarioEntidad usuario, string contrasena)
+    /// <summary>Contraseña aleatoria que cumple la política, sin caracteres que se confundan al copiarla a mano.</summary>
+    public static string GenerarTemporal()
     {
+        const string mayusculas = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+        const string minusculas = "abcdefghijkmnpqrstuvwxyz";
+        const string numeros = "23456789";
+
+        char[] clave =
+        [
+            .. RandomNumberGenerator.GetItems<char>(mayusculas, 1),
+            .. RandomNumberGenerator.GetItems<char>(minusculas, 1),
+            .. RandomNumberGenerator.GetItems<char>(numeros, 1),
+            .. RandomNumberGenerator.GetItems<char>(mayusculas + minusculas + numeros, 9)
+        ];
+        RandomNumberGenerator.Shuffle<char>(clave);
+        return new string(clave);
+    }
+
+    /// <summary>
+    /// Guarda el hash, desbloquea la cuenta, invalida las sesiones abiertas y cualquier enlace de recuperación.
+    /// Con <paramref name="temporal"/> el usuario deberá cambiarla al ingresar.
+    /// </summary>
+    public static void Asignar(UsuarioEntidad usuario, string contrasena, bool temporal = false)
+    {
+        usuario.DebeCambiarContrasena = temporal;
+        usuario.TokenRestablecimientoHash = null;
+        usuario.TokenRestablecimientoExpira = null;
         usuario.PasswordHash = Cifrador.HashPassword(usuario, contrasena);
         usuario.SelloSeguridad = Guid.NewGuid();
         usuario.IntentosFallidos = 0;

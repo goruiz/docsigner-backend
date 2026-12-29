@@ -116,6 +116,9 @@ public class BuscarSolicitudesManejador(IFabricaContextoBaseDatos fabricaContext
         if (filtros.FirmanteEmail is not null)
             consulta = consulta.DeFirmante(db, filtros.FirmanteEmail);
 
+        if (filtros.CreadorUsuarioId.HasValue)
+            consulta = consulta.DeCreador(db, filtros.CreadorUsuarioId.Value);
+
         if (filtros.EstadoId.HasValue)
             consulta = consulta.Where(s => s.EstadoId == filtros.EstadoId.Value);
 

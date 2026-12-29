@@ -19,7 +19,13 @@ public static class Sesion
     public const string ClaimRol = "rol";
     public const string ClaimSello = "sello";
 
+    /// <summary>Claim presente mientras el usuario tenga una contraseña temporal.</summary>
+    public const string ClaimCambioPendiente = "cambio_pendiente";
+
     public const string PoliticaAdministrador = "Administrador";
+
+    /// <summary>Basta con la sesión, aunque la contraseña sea temporal (solo para cambiarla).</summary>
+    public const string PoliticaSesionIniciada = "SesionIniciada";
 
     /// <summary>La auditoría usa Guid y los usuarios del portal, enteros: se deriva un Guid estable a partir del id.</summary>
     public static Guid IdAuditoria(int usuarioId) => new(usuarioId, 0, 0, new byte[8]);
@@ -85,7 +91,10 @@ public class ConfigurarJwtBearer(IOptions<JwtOpciones> jwt) : IConfigureNamedOpt
             OnForbidden = contexto =>
             {
                 contexto.Response.StatusCode = StatusCodes.Status403Forbidden;
-                return contexto.Response.WriteAsJsonAsync(new { mensaje = "No tiene permisos para realizar esta acción." });
+                var mensaje = contexto.HttpContext.User.HasClaim(c => c.Type == Sesion.ClaimCambioPendiente)
+                    ? "Debe cambiar su contraseña temporal antes de continuar."
+                    : "No tiene permisos para realizar esta acción.";
+                return contexto.Response.WriteAsJsonAsync(new { mensaje });
             }
         };
     }
@@ -100,7 +109,7 @@ public class ConfigurarJwtBearer(IOptions<JwtOpciones> jwt) : IConfigureNamedOpt
 
         var usuario = await db.UsuariosEntidad.AsNoTracking()
             .Where(u => u.Id == id && !u.EsEliminado && u.EstaActivo)
-            .Select(u => new { u.SelloSeguridad, u.PermisoVisualizacion.Descripcion })
+            .Select(u => new { u.SelloSeguridad, u.DebeCambiarContrasena, u.PermisoVisualizacion.Descripcion })
             .FirstOrDefaultAsync(contexto.HttpContext.RequestAborted);
 
         if (usuario is null || principal.FindFirst(Sesion.ClaimSello)?.Value != usuario.SelloSeguridad.ToString())
@@ -109,6 +118,9 @@ public class ConfigurarJwtBearer(IOptions<JwtOpciones> jwt) : IConfigureNamedOpt
             return;
         }
 
-        ((ClaimsIdentity)principal.Identity!).AddClaim(new Claim(Sesion.ClaimRol, usuario.Descripcion));
+        // Con contraseña temporal no se agrega el rol, así que las políticas de rol tampoco pasan.
+        ((ClaimsIdentity)principal.Identity!).AddClaim(usuario.DebeCambiarContrasena
+            ? new Claim(Sesion.ClaimCambioPendiente, "true")
+            : new Claim(Sesion.ClaimRol, usuario.Descripcion));
     }
 }

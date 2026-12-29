@@ -56,8 +56,6 @@ public class IniciarSesionManejador(
         usuario.BloqueadoHasta = null;
         await db.SaveChangesAsync(cancellationToken);
 
-        var (token, expira) = Sesion.EmitirToken(usuario, jwt.Value);
-        return new IniciarSesionRespuestaDto(token, expira,
-            new UsuarioSesionDto(usuario.Id, usuario.Email, usuario.Nombres, usuario.Apellidos, usuario.PermisoVisualizacion.Descripcion));
+        return IniciarSesionRespuestaDto.Para(usuario, jwt.Value);
     }
 }

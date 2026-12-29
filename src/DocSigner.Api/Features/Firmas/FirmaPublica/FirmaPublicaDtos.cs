@@ -41,6 +41,10 @@ public sealed class FirmaPublicaDto
     /// <summary>La entidad exige código de verificación (OTP) al firmar.</summary>
     public required bool RequiereOtp { get; init; }
     public required bool PuedeFirmar { get; init; }
+    /// <summary>Se puede firmar con el proveedor de firma.</summary>
+    public required bool PermiteFirmaProveedor { get; init; }
+    /// <summary>Se puede firmar con un certificado .p12 propio.</summary>
+    public required bool PermiteFirmaP12 { get; init; }
     public required List<DocumentoFirmaPublicaDto> Documentos { get; init; }
 }
 

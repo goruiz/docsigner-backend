@@ -43,6 +43,8 @@ public class ConsultarFirmaPublicaManejador(IFabricaContextoBaseDatos fabricaCon
             MotivoRechazo = contexto.Estado == EstadoFirmaPublica.Rechazada ? contexto.Efectiva.MotivoRechazo : null,
             RequiereOtp = contexto.RequiereOtp,
             PuedeFirmar = contexto.Estado == EstadoFirmaPublica.Pendiente && documentos.Count > 0,
+            PermiteFirmaProveedor = contexto.PermiteFirmaProveedor,
+            PermiteFirmaP12 = contexto.PermiteFirmaP12,
             Documentos = documentos
         };
     }

@@ -5,6 +5,18 @@ using DocSigner.Core.Dominio;
 
 namespace DocSigner.Features.Firmas.Entidad;
 
+/// <summary>Con qué puede firmar el cliente en la página pública.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<MetodoFirma>))]
+public enum MetodoFirma
+{
+    /// <summary>Solo el proveedor de firma (Eclisoft).</summary>
+    Proveedor = 0,
+    /// <summary>Solo el certificado .p12 del propio firmante.</summary>
+    CertificadoP12 = 1,
+    /// <summary>El firmante elige.</summary>
+    Ambos = 2
+}
+
 /// <summary>
 /// Entidad (tipo de documento/proceso de firma) de firma. Define el comportamiento de firma para una Aplicacion: clase,
 /// subclase, meses de vigencia, uso de OTP, posicion de firma y textos de notificacion.
@@ -39,6 +51,8 @@ public class EntidadFirmaEntidad : ISoftDelete, IAuditable
     public int MesesVigencia { get; set; }
 
     public int? Otp { get; set; }
+
+    public MetodoFirma MetodoFirma { get; set; }
 
     [MaxLength(50)]
     public string? PosicionFirma { get; set; }

@@ -25,6 +25,7 @@ public sealed class FirmaPublicaApiPruebas : IDisposable
     private readonly Dictionary<string, EstadoEntidad> estados = [];
     private readonly Guid entidadSinOtp = Guid.NewGuid();
     private readonly Guid entidadConOtp = Guid.NewGuid();
+    private readonly Guid entidadP12 = Guid.NewGuid();
     private Guid tipoNormal;
 
     public FirmaPublicaApiPruebas() => cliente = fabrica.CreateClient();
@@ -53,6 +54,7 @@ public sealed class FirmaPublicaApiPruebas : IDisposable
         db.Aplicaciones.Add(aplicacion);
         db.EntidadesFirma.Add(new EntidadFirmaEntidad { Id = entidadSinOtp, AplicacionId = aplicacion.Id, Codigo = "PRUEBA_SIN_OTP", Descripcion = "Contrato", MesesVigencia = 1, Otp = 0 });
         db.EntidadesFirma.Add(new EntidadFirmaEntidad { Id = entidadConOtp, AplicacionId = aplicacion.Id, Codigo = "PRUEBA_CON_OTP", Descripcion = "Contrato OTP", MesesVigencia = 1, Otp = 1 });
+        db.EntidadesFirma.Add(new EntidadFirmaEntidad { Id = entidadP12, AplicacionId = aplicacion.Id, Codigo = "PRUEBA_P12", Descripcion = "Contrato P12", MesesVigencia = 1, Otp = 0, MetodoFirma = MetodoFirma.CertificadoP12 });
         db.Clientes.Add(new ClienteEntidad { Id = Guid.NewGuid(), Identificacion = "0912345678", Nombres = "Ana", ApellidoPaterno = "Pérez" });
         await db.SaveChangesAsync();
     }
@@ -238,6 +240,78 @@ public sealed class FirmaPublicaApiPruebas : IDisposable
         await SembrarCatalogosAsync();
         var respuesta = await cliente.PostAsJsonAsync($"/api/docsigner/firma-publica/{Guid.NewGuid()}/firmar", new { aceptaTerminos = true });
         Assert.Equal(HttpStatusCode.NotFound, respuesta.StatusCode);
+    }
+
+    private Task<HttpResponseMessage> FirmarP12Async(Guid id, byte[] p12, string clave = CertificadosDePrueba.Clave, bool acepta = true)
+    {
+        var formulario = new MultipartFormDataContent
+        {
+            { new ByteArrayContent(p12), "certificado", "firma.p12" },
+            { new StringContent(clave), "clave" },
+            { new StringContent(acepta ? "true" : "false"), "aceptaTerminos" }
+        };
+        return cliente.PostAsync($"/api/docsigner/firma-publica/{id}/firmar-p12", formulario);
+    }
+
+    private static async Task<string> MensajeAsync(HttpResponseMessage respuesta)
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+        var cuerpo = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
+        return cuerpo.GetProperty("mensaje").GetString()!;
+    }
+
+    [Fact]
+    public async Task Consulta_InformaLosMetodosDeFirmaDeLaEntidad()
+    {
+        await SembrarCatalogosAsync();
+        var (proveedor, _) = await CrearSolicitudAsync(CodigosCatalogo.Estados.Enviado);
+        var (p12, _) = await CrearSolicitudAsync(CodigosCatalogo.Estados.Enviado, entidad: entidadP12);
+
+        var jsonProveedor = await ConsultarAsync(proveedor);
+        var jsonP12 = await ConsultarAsync(p12);
+
+        Assert.True(jsonProveedor.GetProperty("permiteFirmaProveedor").GetBoolean());
+        Assert.False(jsonProveedor.GetProperty("permiteFirmaP12").GetBoolean());
+        Assert.False(jsonP12.GetProperty("permiteFirmaProveedor").GetBoolean());
+        Assert.True(jsonP12.GetProperty("permiteFirmaP12").GetBoolean());
+    }
+
+    [Fact]
+    public async Task FirmarP12_EntidadQueNoLoPermite_Devuelve400()
+    {
+        await SembrarCatalogosAsync();
+        var (id, _) = await CrearSolicitudAsync(CodigosCatalogo.Estados.Enviado);
+
+        var mensaje = await MensajeAsync(await FirmarP12Async(id, CertificadosDePrueba.CrearP12()));
+
+        Assert.Contains("no admite", mensaje);
+    }
+
+    [Fact]
+    public async Task FirmarP12_RechazaSinAceptarClaveErradaOCertificadoAjeno()
+    {
+        await SembrarCatalogosAsync();
+        var (id, _) = await CrearSolicitudAsync(CodigosCatalogo.Estados.Enviado, entidad: entidadP12);
+
+        var sinAceptar = await FirmarP12Async(id, CertificadosDePrueba.CrearP12(), acepta: false);
+        var claveErrada = await MensajeAsync(await FirmarP12Async(id, CertificadosDePrueba.CrearP12(), clave: "otra"));
+        var ajeno = await MensajeAsync(await FirmarP12Async(id, CertificadosDePrueba.CrearP12(cedula: "1700000000")));
+
+        Assert.Equal(HttpStatusCode.BadRequest, sinAceptar.StatusCode);
+        Assert.Contains("clave", claveErrada);
+        Assert.Contains("otra persona", ajeno);
+        Assert.Equal("Pendiente", (await ConsultarAsync(id)).GetProperty("estado").GetString());
+    }
+
+    [Fact]
+    public async Task FirmarP12_ArchivoDemasiadoGrande_Devuelve400()
+    {
+        await SembrarCatalogosAsync();
+        var (id, _) = await CrearSolicitudAsync(CodigosCatalogo.Estados.Enviado, entidad: entidadP12);
+
+        var respuesta = await FirmarP12Async(id, new byte[55 * 1024]);
+
+        Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
     }
 
     [Fact]

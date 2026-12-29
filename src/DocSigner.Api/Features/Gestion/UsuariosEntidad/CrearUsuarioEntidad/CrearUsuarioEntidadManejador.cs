@@ -9,11 +9,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DocSigner.Features.Gestion.UsuariosEntidad.CrearUsuarioEntidad;
 
-/// <summary>Crea un usuario del portal. Reglas: campos obligatorios, correo válido y único, permiso existente.</summary>
+/// <summary>
+/// Crea un usuario del portal y le envía por correo su clave temporal. Reglas: campos obligatorios, correo válido y único,
+/// permiso existente. Si el correo falla, el usuario queda creado y puede usar «Olvidé mi contraseña».
+/// </summary>
 public class CrearUsuarioEntidadManejador(
     IFabricaContextoBaseDatos fabricaContexto,
     IValidator<CrearUsuarioEntidadSolicitudDto> validador,
-    IUsuarioActual usuarioActual)
+    IUsuarioActual usuarioActual,
+    CorreosDeAcceso correos,
+    ILogger<CrearUsuarioEntidadManejador> logger)
 {
     public async Task<UsuarioEntidadRespuestaDto> EjecutarAsync(CrearUsuarioEntidadSolicitudDto solicitud, CancellationToken cancellationToken = default)
     {
@@ -38,7 +43,8 @@ public class CrearUsuarioEntidadManejador(
             CreadoPor = usuarioActual.ObtenerId()
         };
 
-        Contrasenas.Asignar(usuario, solicitud.Contrasena);
+        var claveTemporal = Contrasenas.GenerarTemporal();
+        Contrasenas.Asignar(usuario, claveTemporal, temporal: true);
         db.UsuariosEntidad.Add(usuario);
         try
         {
@@ -52,6 +58,18 @@ public class CrearUsuarioEntidadManejador(
             throw;
         }
 
-        return UsuarioEntidadRespuestaDto.Desde(usuario, permiso);
+        var respuesta = UsuarioEntidadRespuestaDto.Desde(usuario, permiso);
+        try
+        {
+            await correos.EnviarClaveTemporalAsync(usuario, claveTemporal, cancellationToken);
+            respuesta.CorreoEnviado = true;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "No se pudo enviar la clave temporal al usuario {UsuarioId}.", usuario.Id);
+            respuesta.CorreoEnviado = false;
+        }
+
+        return respuesta;
     }
 }

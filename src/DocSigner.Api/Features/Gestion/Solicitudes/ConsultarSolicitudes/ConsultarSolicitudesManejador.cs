@@ -20,8 +20,8 @@ public class ConsultarSolicitudesSolicitudDto
     public DateTime? FechaInicio { get; set; }
     public DateTime? FechaFin { get; set; }
 
-    /// <summary>Correo de la sesión: solo se devuelven las solicitudes en las que es firmante.</summary>
-    public string FirmanteEmail { get; set; }
+    /// <summary>Id del usuario de la sesión: solo se devuelven las solicitudes que creó.</summary>
+    public int UsuarioId { get; set; }
 }
 
 public class ConsultarSolicitudesValidador : AbstractValidator<ConsultarSolicitudesSolicitudDto>
@@ -41,7 +41,7 @@ public class ConsultarSolicitudesValidador : AbstractValidator<ConsultarSolicitu
 
 /// <summary>
 /// Caso de uso de la consulta de solicitudes del portal: restringe a las
-/// solicitudes donde el usuario de la sesión es firmante y delega la búsqueda paginada en <see cref="BuscarSolicitudesManejador"/>.
+/// solicitudes que creó el usuario de la sesión y delega la búsqueda paginada en <see cref="BuscarSolicitudesManejador"/>.
 /// </summary>
 public class ConsultarSolicitudesManejador(
     BuscarSolicitudesManejador buscarSolicitudes,
@@ -57,13 +57,13 @@ public class ConsultarSolicitudesManejador(
         var (pagina, tamano) = ResultadoPaginado<int>.Normalizar(solicitud.Pagina, solicitud.TamanoPagina);
         var vacio = new ResultadoPaginado<BuscarSolicitudesPaginadoRespuestaDto>(0, pagina, tamano, []);
 
-        // Sin correo en la sesión no hay nada que mostrar.
-        if (string.IsNullOrWhiteSpace(solicitud.FirmanteEmail))
+        // Sin usuario en la sesión no hay nada que mostrar.
+        if (solicitud.UsuarioId <= 0)
             return vacio;
 
         var filtros = new BuscarSolicitudesSolicitudDto
         {
-            FirmanteEmail = solicitud.FirmanteEmail,
+            CreadorUsuarioId = solicitud.UsuarioId,
             EstadoId = solicitud.EstadoId,
             EntidadId = solicitud.EntidadId,
             TipoId = solicitud.TipoId,

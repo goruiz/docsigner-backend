@@ -543,6 +543,9 @@ namespace DocSigner.Infrastructure.Persistence.Migrations
                     b.Property<int>("MesesVigencia")
                         .HasColumnType("int");
 
+                    b.Property<int>("MetodoFirma")
+                        .HasColumnType("int");
+
                     b.Property<Guid?>("ModificadoPor")
                         .HasColumnType("uniqueidentifier");
 
@@ -1689,6 +1692,9 @@ namespace DocSigner.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("CreadoPor")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<bool>("DebeCambiarContrasena")
+                        .HasColumnType("bit");
+
                     b.Property<Guid?>("EliminadoPor")
                         .HasColumnType("uniqueidentifier");
 
@@ -1732,6 +1738,13 @@ namespace DocSigner.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("SelloSeguridad")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("TokenRestablecimientoExpira")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TokenRestablecimientoHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
                     b.HasKey("Id");
 

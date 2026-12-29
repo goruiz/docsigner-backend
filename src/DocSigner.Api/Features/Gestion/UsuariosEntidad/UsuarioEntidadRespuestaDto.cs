@@ -13,6 +13,9 @@ public class UsuarioEntidadRespuestaDto
     public PermisoVisualizacionRespuestaDto PermisoVisualizacion { get; set; }
     public bool EstaActivo { get; set; }
 
+    /// <summary>Solo al crear: si salió el correo con la clave temporal.</summary>
+    public bool? CorreoEnviado { get; set; }
+
     internal static UsuarioEntidadRespuestaDto Desde(UsuarioEntidad usuario, PermisoVisualizacion permiso) => new()
     {
         Id = usuario.Id,

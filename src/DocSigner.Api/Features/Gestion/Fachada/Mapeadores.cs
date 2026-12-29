@@ -53,7 +53,7 @@ public static class Mapeadores
 
     public static CrearUsuarioEntidadSolicitudDto Aplicar(this UsuarioCrearContrato c) => new()
     {
-        Nombres = c.Nombres, Apellidos = c.Apellidos, Email = c.Email, Contrasena = c.Contrasena,
+        Nombres = c.Nombres, Apellidos = c.Apellidos, Email = c.Email,
         PermisoVisualizacionId = c.PermisoVisualizacionId, EstaActivo = c.EstaActivo
     };
 

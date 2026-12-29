@@ -10,7 +10,7 @@ namespace DocSigner.Tests.Gestion;
 /// </summary>
 public sealed class ContratoGestionPruebas : IDisposable
 {
-    /// <summary>Lista embebida: método y ruta relativa de los 33 endpoints del contrato (sección 2 del documento).</summary>
+    /// <summary>Lista embebida: método y ruta relativa de los 35 endpoints del contrato (sección 2 del documento).</summary>
     public static readonly (string Metodo, string Ruta)[] EndpointsContrato =
     [
         ("POST", "Solicitud/GetByFilters"),
@@ -45,7 +45,9 @@ public sealed class ContratoGestionPruebas : IDisposable
         ("PUT", "Entidad/Actualizar"),
         ("DELETE", "Entidad/Eliminar"),
         ("GET", "UsuarioEntidad/Firmas"),
-        ("GET", "UsuarioEntidad/FirmasDocumento")
+        ("GET", "UsuarioEntidad/FirmasDocumento"),
+        ("GET", "Solicitud/MisFirmas"),
+        ("GET", "Solicitud/MisFirmasDocumento")
     ];
 
     private readonly DocSignerApiFactory fabrica = new();
@@ -61,7 +63,7 @@ public sealed class ContratoGestionPruebas : IDisposable
     }
 
     [Fact]
-    public void ElContratoListaTreintaYTresEndpoints() => Assert.Equal(33, EndpointsContrato.Length);
+    public void ElContratoListaTreintaYCincoEndpoints() => Assert.Equal(35, EndpointsContrato.Length);
 
     [Fact]
     public void CadaEndpointDelContratoExisteEnElBackend()

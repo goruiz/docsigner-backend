@@ -1,3 +1,4 @@
+using DocSigner.Features.Autenticacion;
 using DocSigner.Core.Utilitarios;
 using System.Net;
 using System.Text;
@@ -70,6 +71,7 @@ public sealed class GestionFachadaApiPruebas : IDisposable
         var ids = await SembrarSolicitudesAsync();
         var usuario = await CrearUsuarioAsync("firmante@ejemplo.test");
         var otro = await CrearUsuarioAsync("otro@ejemplo.test", nombres: "Otro");
+        await AsignarCreadorAsync(usuario, ids[0], ids[2]);
 
         // La firma crea un registro hijo: la original y la hija son una sola solicitud.
         await using (var db = await fabrica.Fabrica.CrearDbContextDocSignerAsync())
@@ -89,7 +91,7 @@ public sealed class GestionFachadaApiPruebas : IDisposable
 
         var datos = Envoltura(await OkAsync(HttpMethod.Get, $"/Gestion/UsuarioEntidad/Firmas?usuarioId={usuario}"));
         var solicitudes = datos.GetProperty("solicitudes").EnumerateArray().ToList();
-        Assert.Equal(2, solicitudes.Count); // la recién firmada y la primera, donde es firmante adicional
+        Assert.Equal(2, solicitudes.Count); // las dos que creó: la recién firmada y la primera
         Assert.Equal("Firmada", solicitudes[0].GetProperty("situacion").GetString());
         Assert.Equal("2026-03-20T08:00:00", solicitudes[0].GetProperty("fechaFirma").GetString());
 
@@ -99,6 +101,9 @@ public sealed class GestionFachadaApiPruebas : IDisposable
         Assert.Equal(0, (await OkAsync(HttpMethod.Get, $"/Gestion/UsuarioEntidad/FirmasDocumento?usuarioId={otro}&documentoId={documento}")).GetArrayLength());
 
         AutenticacionDePrueba.ComoVisualizador(cliente, usuario, "firmante@ejemplo.test");
+        var propias = Envoltura(await OkAsync(HttpMethod.Get, "/Gestion/Solicitud/MisFirmas"));
+        Assert.Equal(2, propias.GetProperty("solicitudes").GetArrayLength());
+        Assert.Equal(2, (await OkAsync(HttpMethod.Get, $"/Gestion/Solicitud/MisFirmasDocumento?documentoId={documento}")).GetArrayLength());
         Assert.Equal(HttpStatusCode.Forbidden, (await cliente.GetAsync($"/Gestion/UsuarioEntidad/Firmas?usuarioId={usuario}")).StatusCode);
     }
 
@@ -181,6 +186,14 @@ public sealed class GestionFachadaApiPruebas : IDisposable
         };
         await doc2.GuardarContenidoAsync(fabrica.Almacen, solicitudes[0].Id, SembradoDesarrollo.PdfMinimo("dos"));
         db.Documentos.Add(doc2);
+        // El administrador de prueba es el creador de todas; el creador se guarda en los documentos.
+        var creador = Sesion.IdAuditoria(AutenticacionDePrueba.IdAdministrador);
+        doc1.CreadoPor = doc2.CreadoPor = creador;
+        db.Documentos.AddRange(solicitudes.Skip(1).Select(s => new DocumentoEntidad
+        {
+            Id = Guid.NewGuid(), SolicitudId = s.Id, Nombre = "autor", Extension = ".pdf", Tipo = "application/pdf",
+            Activo = false, FechaCreacion = s.FechaIngreso, CreadoPor = creador
+        }));
         await db.SaveChangesAsync();
         return solicitudes.Select(s => s.Id).ToList();
     }
@@ -188,9 +201,17 @@ public sealed class GestionFachadaApiPruebas : IDisposable
     private async Task<int> CrearUsuarioAsync(string email, int permiso = 1, string nombres = "Ana")
     {
         Envoltura(await OkAsync(HttpMethod.Post, "/Gestion/UsuarioEntidad/Crear",
-            $$"""{"nombres":"{{nombres}}","apellidos":"Paz","email":"{{email}}","contrasena":"Clave-Segura-1","permisoVisualizacionId":{{permiso}},"estaActivo":true}"""));
+            $$"""{"nombres":"{{nombres}}","apellidos":"Paz","email":"{{email}}","permisoVisualizacionId":{{permiso}},"estaActivo":true}"""));
         var lista = await OkAsync(HttpMethod.Post, "/Gestion/UsuarioEntidad/GetByFilters", $$"""{"page":1,"pageSize":50,"email":"{{email}}"}""");
         return Envoltura(lista).GetProperty("data")[0].GetProperty("id").GetInt32();
+    }
+
+    private async Task AsignarCreadorAsync(int usuarioId, params Guid[] solicitudes)
+    {
+        await using var db = await fabrica.Fabrica.CrearDbContextDocSignerAsync();
+        foreach (var documento in await db.Documentos.Where(d => solicitudes.Contains(d.SolicitudId!.Value)).ToListAsync())
+            documento.CreadoPor = Sesion.IdAuditoria(usuarioId);
+        await db.SaveChangesAsync();
     }
 
     private async Task<int> CrearGrupoAsync(string nombre)
@@ -265,13 +286,14 @@ public sealed class GestionFachadaApiPruebas : IDisposable
     }
 
     [Fact]
-    public async Task SolicitudGetByFilters_CadaPerfilSoloVeDondeEsFirmante()
+    public async Task SolicitudGetByFilters_CadaPerfilSoloVeLasQueCreo()
     {
         var ids = await SembrarSolicitudesAsync();
         var visor = await CrearUsuarioAsync("firmante@ejemplo.test");
         const string cuerpo = """{"page":1,"pageSize":10,"usuarioEntidadEmail":"admin@docsigner.example"}""";
 
-        // Es firmante adicional de la primera solicitud; lo que mande el navegador no cuenta.
+        // Creó la primera solicitud; cuenta el id de la sesión, no el correo ni lo que mande el navegador.
+        await AsignarCreadorAsync(visor, ids[0]);
         AutenticacionDePrueba.ComoVisualizador(cliente, visor, "FIRMANTE@ejemplo.test");
         var datos = Envoltura(await OkAsync(HttpMethod.Post, "/Gestion/Solicitud/GetByFilters", cuerpo));
         Assert.Equal(1, datos.GetProperty("total").GetInt32());
@@ -286,12 +308,9 @@ public sealed class GestionFachadaApiPruebas : IDisposable
     [Fact]
     public async Task SolicitudGetByFilters_ElAdministradorTampocoVeLasAjenas()
     {
-        await SembrarSolicitudesAsync();
-        await using (var db = await fabrica.Fabrica.CrearDbContextDocSignerAsync())
-        {
-            (await db.Solicitudes.FirstAsync(s => s.Codigo == "C5")).Email = "otro@ejemplo.test";
-            await db.SaveChangesAsync();
-        }
+        var ids = await SembrarSolicitudesAsync();
+        // Sigue siendo firmante de la quinta, pero la creó otro.
+        await AsignarCreadorAsync(9999, ids[4]);
 
         var datos = Envoltura(await OkAsync(HttpMethod.Post, "/Gestion/Solicitud/GetByFilters", """{"page":1,"pageSize":10}"""));
 
@@ -403,7 +422,7 @@ public sealed class GestionFachadaApiPruebas : IDisposable
         Assert.Contains("Administrador", permisos.EnumerateArray().Select(p => p.GetProperty("descripcion").GetString()));
 
         var crear = await OkAsync(HttpMethod.Post, "/Gestion/UsuarioEntidad/Crear",
-            """{"nombres":"Ana","apellidos":"Paz","email":"ana@ejemplo.test","contrasena":"Clave-Segura-1","permisoVisualizacionId":1,"estaActivo":true}""");
+            """{"nombres":"Ana","apellidos":"Paz","email":"ana@ejemplo.test","permisoVisualizacionId":1,"estaActivo":true}""");
         Assert.Equal(JsonValueKind.Null, Envoltura(crear).ValueKind);
 
         var lista = Envoltura(await OkAsync(HttpMethod.Post, "/Gestion/UsuarioEntidad/GetByFilters",
@@ -443,7 +462,7 @@ public sealed class GestionFachadaApiPruebas : IDisposable
 
         // Correo duplicado (sin distinguir mayúsculas) al crear y al actualizar.
         var (e1, j1) = await EnviarAsync(HttpMethod.Post, "/Gestion/UsuarioEntidad/Crear",
-            """{"nombres":"X","apellidos":"Y","email":"UNO@ejemplo.test","contrasena":"Clave-Segura-1","permisoVisualizacionId":1,"estaActivo":true}""");
+            """{"nombres":"X","apellidos":"Y","email":"UNO@ejemplo.test","permisoVisualizacionId":1,"estaActivo":true}""");
         Assert.Equal(HttpStatusCode.BadRequest, e1);
         Assert.Contains("correo", j1.GetProperty("mensaje").GetString());
 
@@ -451,11 +470,11 @@ public sealed class GestionFachadaApiPruebas : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, e2);
 
         // Validación: campos obligatorios, correo inválido, permiso inexistente.
-        var (e3, j3) = await EnviarAsync(HttpMethod.Post, "/Gestion/UsuarioEntidad/Crear", """{"nombres":"","apellidos":"Y","email":"no-es-correo","contrasena":"Clave-Segura-1","permisoVisualizacionId":1}""");
+        var (e3, j3) = await EnviarAsync(HttpMethod.Post, "/Gestion/UsuarioEntidad/Crear", """{"nombres":"","apellidos":"Y","email":"no-es-correo","permisoVisualizacionId":1}""");
         Assert.Equal(HttpStatusCode.BadRequest, e3);
         Assert.True(j3.GetProperty("errores").GetArrayLength() >= 2);
 
-        var (e4, _) = await EnviarAsync(HttpMethod.Post, "/Gestion/UsuarioEntidad/Crear", """{"nombres":"A","apellidos":"B","email":"a@b.test","contrasena":"Clave-Segura-1","permisoVisualizacionId":77}""");
+        var (e4, _) = await EnviarAsync(HttpMethod.Post, "/Gestion/UsuarioEntidad/Crear", """{"nombres":"A","apellidos":"B","email":"a@b.test","permisoVisualizacionId":77}""");
         Assert.Equal(HttpStatusCode.BadRequest, e4);
 
         var (e5, _) = await EnviarAsync(HttpMethod.Put, "/Gestion/UsuarioEntidad/Actualizar", """{"id":9999,"nombres":"Z"}""");

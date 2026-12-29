@@ -1,11 +1,13 @@
 using System.Security.Claims;
 using System.Threading.RateLimiting;
 using DocSigner.Core.Utilitarios;
+using DocSigner.Features.Autenticacion.Contrasena;
 using DocSigner.Features.Autenticacion.IniciarSesion;
 using DocSigner.Features.Gestion.Dominio;
 using DocSigner.Features.Gestion.UsuariosEntidad;
 using DocSigner.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -24,9 +26,18 @@ public static class AutenticacionModule
             .ValidateOnStart();
         services.AddOptions<AdministradorInicialOpciones>().Bind(configuracion.GetSection(AdministradorInicialOpciones.Seccion));
 
+        services.AddOptions<PortalOpciones>().Bind(configuracion.GetSection(PortalOpciones.Seccion));
+        services.AddScoped<CorreosDeAcceso>();
+
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
         services.ConfigureOptions<ConfigurarJwtBearer>();
         services.AddAuthorizationBuilder()
+            // Todo lo que solo pide sesión rechaza además a quien aún tiene la contraseña temporal.
+            .SetDefaultPolicy(new AuthorizationPolicyBuilder()
+                .RequireAuthenticatedUser()
+                .RequireAssertion(c => !c.User.HasClaim(x => x.Type == Sesion.ClaimCambioPendiente))
+                .Build())
+            .AddPolicy(Sesion.PoliticaSesionIniciada, p => p.RequireAuthenticatedUser())
             .AddPolicy(Sesion.PoliticaAdministrador, p => p.RequireRole(PermisoVisualizacion.DescripcionAdministrador));
 
         // Frena la prueba masiva de contraseñas desde una misma dirección (además del bloqueo por cuenta).
@@ -44,7 +55,7 @@ public static class AutenticacionModule
         return services;
     }
 
-    /// <summary>Mapea <c>/api/docsigner/auth</c>: <c>login</c> (anónimo), <c>perfil</c> y <c>menu</c> (con sesión).</summary>
+    /// <summary>Mapea <c>/api/docsigner/auth</c>: inicio de sesión, contraseñas, <c>perfil</c> y <c>menu</c>.</summary>
     public static IEndpointRouteBuilder MapAutenticacion(this IEndpointRouteBuilder app)
     {
         var grupo = app.MapGroup("/api/docsigner/auth").WithTags("DocSigner - Autenticacion");
@@ -64,6 +75,41 @@ public static class AutenticacionModule
             .Produces<IniciarSesionRespuestaDto>()
             .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized);
+
+        grupo.MapPost("/cambiar-contrasena", async (CambiarContrasenaSolicitudDto solicitud, ClaimsPrincipal sesion,
+                CambiarContrasenaManejador manejador, CancellationToken ct) =>
+                Results.Ok(await manejador.EjecutarAsync(sesion.ObtenerUsuarioEntidadId(), solicitud, ct)))
+            .WithName("CambiarContrasena")
+            .WithSummary("Cambia la contraseña propia y devuelve un token nuevo.")
+            .RequireAuthorization(Sesion.PoliticaSesionIniciada)
+            .RequireRateLimiting(LimiteLogin)
+            .Produces<IniciarSesionRespuestaDto>()
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized);
+
+        grupo.MapPost("/olvide-contrasena", async (OlvideContrasenaSolicitudDto solicitud, OlvideContrasenaManejador manejador, CancellationToken ct) =>
+            {
+                await manejador.EjecutarAsync(solicitud, ct);
+                return Results.Ok(new { mensaje = "Si el correo está registrado, recibirá un enlace para restablecer su contraseña." });
+            })
+            .WithName("OlvideContrasena")
+            .WithSummary("Envía por correo el enlace de recuperación.")
+            .AllowAnonymous()
+            .RequireRateLimiting(LimiteLogin)
+            .Produces(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status400BadRequest);
+
+        grupo.MapPost("/restablecer-contrasena", async (RestablecerContrasenaSolicitudDto solicitud, RestablecerContrasenaManejador manejador, CancellationToken ct) =>
+            {
+                await manejador.EjecutarAsync(solicitud, ct);
+                return Results.Ok(new { mensaje = "Contraseña actualizada. Ya puede iniciar sesión." });
+            })
+            .WithName("RestablecerContrasena")
+            .WithSummary("Define una contraseña nueva con el enlace de recuperación.")
+            .AllowAnonymous()
+            .RequireRateLimiting(LimiteLogin)
+            .Produces(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status400BadRequest);
 
         grupo.MapGet("/perfil", async (ClaimsPrincipal sesion, IFabricaContextoBaseDatos fabrica, CancellationToken ct) =>
             {

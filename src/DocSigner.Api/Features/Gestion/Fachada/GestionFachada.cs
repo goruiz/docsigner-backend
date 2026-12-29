@@ -63,10 +63,10 @@ public static class GestionFachada
             {
                 var consulta = (filtros ?? new()).Aplicar();
                 // La visibilidad sale de la sesión, nunca de lo que envíe el navegador.
-                consulta.FirmanteEmail = sesion.ObtenerEmailSesion();
+                consulta.UsuarioId = sesion.ObtenerUsuarioEntidadId();
                 return RespuestasGestion.Ok((await manejador.EjecutarAsync(consulta, ct)).APagina(s => s.AItem()));
             })
-            .WithName("Gestion_Solicitud_GetByFilters").WithSummary("Consulta paginada de solicitudes (solo aquellas en las que el usuario es firmante).");
+            .WithName("Gestion_Solicitud_GetByFilters").WithSummary("Consulta paginada de solicitudes (solo las que creó el usuario de la sesión).");
 
         g.MapGet("/Solicitud/Buscar/Unico/Guid", async (string guid, ClaimsPrincipal sesion, AccesoSolicitudManejador acceso, BuscarSolicitudBasicaManejador manejador, CancellationToken ct) =>
             {
@@ -79,6 +79,15 @@ public static class GestionFachada
                     : RespuestasGestion.Ok(datos.ABasica());
             })
             .WithName("Gestion_Solicitud_BuscarUnicoGuid").WithSummary("Detalle básico de una solicitud.");
+
+        // El usuario sale de la sesión: nadie puede pedir las firmas de otro por aquí.
+        g.MapGet("/Solicitud/MisFirmas", async (ClaimsPrincipal sesion, FirmasUsuarioManejador manejador, CancellationToken ct) =>
+            RespuestasGestion.Ok(await manejador.ObtenerAsync(sesion.ObtenerUsuarioEntidadId(), ct)))
+            .WithName("Gestion_Solicitud_MisFirmas").WithSummary("Solicitudes y firmas del usuario de la sesión.");
+
+        g.MapGet("/Solicitud/MisFirmasDocumento", async (Guid documentoId, ClaimsPrincipal sesion, FirmasUsuarioManejador manejador, CancellationToken ct) =>
+            RespuestasGestion.Arreglo(await manejador.DocumentosAsync(sesion.ObtenerUsuarioEntidadId(), documentoId, ct)))
+            .WithName("Gestion_Solicitud_MisFirmasDocumento").WithSummary("PDFs (base64) de una firma del usuario de la sesión, sin envoltura.");
 
         g.MapGet("/Estado/Buscar", async (ObtenerTodosEstadosManejador manejador) =>
             RespuestasGestion.Ok((await manejador.EjecutarAsync()).ACatalogo()))
@@ -125,8 +134,11 @@ public static class GestionFachada
 
         g.MapPost("/Crear", async ([FromBody] UsuarioCrearContrato cuerpo, CrearUsuarioEntidadManejador manejador, CancellationToken ct) =>
             {
-                await manejador.EjecutarAsync((cuerpo ?? new()).Aplicar(), ct);
-                return RespuestasGestion.Escritura("Usuario creado correctamente.");
+                var usuario = await manejador.EjecutarAsync((cuerpo ?? new()).Aplicar(), ct);
+                return usuario.CorreoEnviado == false
+                    ? RespuestasGestion.Ok<object>(new { correoEnviado = false },
+                        "Usuario creado, pero no se pudo enviar el correo con la clave temporal.")
+                    : RespuestasGestion.Escritura("Usuario creado. Se envió la clave temporal a su correo.");
             })
             .WithName("Gestion_UsuarioEntidad_Crear").WithSummary("Crea un usuario.");
 

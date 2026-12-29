@@ -16,6 +16,9 @@ public sealed class AutenticacionDePrueba(IOptionsMonitor<AuthenticationSchemeOp
 {
     public const string Esquema = "Prueba";
 
+    /// <summary>Id de usuario del administrador de prueba.</summary>
+    public const int IdAdministrador = 1000;
+
     private const string CabeceraId = "X-Prueba-Visor-Id";
     private const string CabeceraEmail = "X-Prueba-Visor-Email";
 
@@ -38,7 +41,7 @@ public sealed class AutenticacionDePrueba(IOptionsMonitor<AuthenticationSchemeOp
         var visor = Request.Headers[CabeceraId].ToString();
         var identidad = new ClaimsIdentity(
             visor.Length == 0
-                ? [new Claim(Sesion.ClaimEmail, "admin@docsigner.example"), new Claim(Sesion.ClaimRol, "Administrador")]
+                ? [new Claim(Sesion.ClaimUsuarioEntidad, IdAdministrador.ToString()), new Claim(Sesion.ClaimEmail, "admin@docsigner.example"), new Claim(Sesion.ClaimRol, "Administrador")]
                 : [new Claim(Sesion.ClaimUsuarioEntidad, visor), new Claim(Sesion.ClaimEmail, Request.Headers[CabeceraEmail].ToString()),
                     new Claim(Sesion.ClaimRol, "Usuario")],
             Esquema, Sesion.ClaimEmail, Sesion.ClaimRol);

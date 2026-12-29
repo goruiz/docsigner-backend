@@ -6,6 +6,9 @@ public class BuscarSolicitudesSolicitudDto
     /// <summary>Restringe a las solicitudes en las que este correo es firmante.</summary>
     public string FirmanteEmail { get; set; }
 
+    /// <summary>Id del usuario del portal que creó las solicitudes.</summary>
+    public int? CreadorUsuarioId { get; set; }
+
     public Guid? EstadoId { get; set; }
     public Guid? EntidadId { get; set; }
     public Guid? TipoId { get; set; }

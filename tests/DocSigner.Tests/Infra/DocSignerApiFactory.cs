@@ -1,3 +1,4 @@
+using DocSigner.Features.Firmas.Notificaciones.Correo;
 using DocSigner.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
@@ -23,6 +24,9 @@ public sealed class DocSignerApiFactory : WebApplicationFactory<Program>
     /// <summary>Con <c>true</c> se exige el token JWT real; por defecto toda petición llega como administrador.</summary>
     public bool AutenticacionReal { get; init; }
 
+    /// <summary>Correos que la API intentó enviar.</summary>
+    public CorreoFalso Correo { get; } = new();
+
     /// <summary>Fábrica de contextos InMemory compartida por la API y por la propia prueba para preparar datos.</summary>
     public IFabricaContextoBaseDatos Fabrica => new FabricaInMemory(nombreBase);
 
@@ -45,11 +49,15 @@ public sealed class DocSignerApiFactory : WebApplicationFactory<Program>
                 ["Desarrollo:Sembrar"] = "false",
                 ["Desarrollo:FirmaLocal:Habilitado"] = "false",
                 ["Gotenberg:Url"] = "http://localhost:3000",
+                ["Portal:UrlBase"] = "http://portal.test",
                 ["Autenticacion:AdministradorInicial:Email"] = ""
             }));
 
         builder.ConfigureTestServices(servicios =>
         {
+            servicios.RemoveAll<IServicioCorreo>();
+            servicios.AddSingleton<IServicioCorreo>(Correo);
+
             servicios.RemoveAll<IFabricaContextoBaseDatos>();
             servicios.AddSingleton<IFabricaContextoBaseDatos>(_ => new FabricaInMemory(nombreBase));
 

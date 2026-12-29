@@ -1,7 +1,7 @@
 # Módulo Gestión
 
 Soporta el portal interno (frontend): usuarios con permiso de visualización, grupos de entidades/usuarios y la consulta de solicitudes
-limitada a las solicitudes en las que el usuario es firmante. El contrato HTTP exacto que consume el frontend está en su `docs/CONTRATO_API.md`; este documento describe cómo
+limitada a las solicitudes que creó el usuario de la sesión (por su id, no por su correo). El contrato HTTP exacto que consume el frontend está en su `docs/CONTRATO_API.md`; este documento describe cómo
 lo cumple el backend, el esquema de tablas nuevo y las suposiciones tomadas donde el contrato no decía nada.
 
 ## Estructura

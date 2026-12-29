@@ -18,7 +18,10 @@ using DocSigner.Features.Firmas.Cliente.ObtenerClientePorIdentificacion;
 using DocSigner.Features.Firmas.Cliente.ObtenerTodosClientes;
 using DocSigner.Features.Firmas.Cliente.SincronizarClienteDesdeMicroservicio;
 using DocSigner.Features.Firmas.Entidad.ObtenerTodosEntidades;
+using DocSigner.Features.Firmas.FirmaP12;
 using DocSigner.Features.Firmas.FirmaPublica;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Threading.RateLimiting;
 using DocSigner.Features.Firmas.Estado.ObtenerTodosEstados;
 using DocSigner.Features.Firmas.Notificaciones.Correo;
 using DocSigner.Features.Firmas.Notificaciones.EnviarNotificacionSolicitud;
@@ -85,6 +88,14 @@ public static class FirmasModule
             .Bind(configuracion.GetSection(WebhookConfirmacionFirmaOpciones.Seccion));
 
         services.AddOptions<FirmaPublicaOpciones>().Bind(configuracion.GetSection(FirmaPublicaOpciones.Seccion));
+
+        // Firma con el certificado .p12 del firmante.
+        services.AddOptions<FirmaP12Opciones>().Bind(configuracion.GetSection(FirmaP12Opciones.Seccion));
+        services.AddSingleton<ValidadorCertificadoP12>();
+        services.Configure<RateLimiterOptions>(opciones => opciones.AddPolicy(FirmaPublicaPuntoEntrada.LimiteFirmaP12,
+            contexto => RateLimitPartition.GetFixedWindowLimiter(
+                contexto.Connection.RemoteIpAddress?.ToString() ?? "local",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) })));
 
         services.AddScoped<ICatalogoCredencialesQueryService, CatalogoCredencialesQueryService>();
         services.AddScoped<DiagnosticoEclisoftManejador>(); // diagnóstico de la configuración de ECLISOFT (solo Development)

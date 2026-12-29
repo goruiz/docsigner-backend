@@ -36,6 +36,16 @@ public class UsuarioEntidad : ISoftDelete, IAuditable
     /// <summary>Cambia con cada contraseña nueva e invalida los tokens emitidos antes.</summary>
     public Guid SelloSeguridad { get; set; }
 
+    /// <summary>La contraseña es temporal: hasta cambiarla no se puede usar el portal.</summary>
+    public bool DebeCambiarContrasena { get; set; }
+
+    /// <summary>Hash SHA-256 del enlace de recuperación pendiente.</summary>
+    [MaxLength(64)]
+    public string? TokenRestablecimientoHash { get; set; }
+
+    /// <summary>Hora UTC en que vence el enlace de recuperación.</summary>
+    public DateTime? TokenRestablecimientoExpira { get; set; }
+
     public int IntentosFallidos { get; set; }
 
     /// <summary>Hora UTC hasta la que la cuenta no admite intentos.</summary>

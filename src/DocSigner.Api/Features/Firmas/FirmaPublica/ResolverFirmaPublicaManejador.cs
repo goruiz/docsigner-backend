@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using DocSigner.Core.Excepciones;
 using DocSigner.Core.Utilitarios;
 using DocSigner.Features.Firmas.Cliente;
+using DocSigner.Features.Firmas.Entidad;
 using DocSigner.Features.Firmas.Solicitud;
 using DocSigner.Infrastructure.Persistence;
 
@@ -15,6 +16,8 @@ namespace DocSigner.Features.Firmas.FirmaPublica;
 public sealed record ContextoFirmaPublica(SolicitudEntidad Raiz, SolicitudEntidad Efectiva, EstadoFirmaPublica Estado, ClienteEntidad? Cliente)
 {
     public bool RequiereOtp => Raiz.Entidad?.Otp == 1;
+    public bool PermiteFirmaProveedor => Raiz.Entidad?.MetodoFirma != MetodoFirma.CertificadoP12;
+    public bool PermiteFirmaP12 => Raiz.Entidad?.MetodoFirma is MetodoFirma.CertificadoP12 or MetodoFirma.Ambos;
 }
 
 /// <summary>

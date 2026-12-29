@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DocSigner.Features.Gestion.UsuariosEntidad.FirmasUsuario;
 
-/// <summary>Una solicitud vista desde la firma del usuario consultado.</summary>
+/// <summary>Una solicitud creada por el usuario consultado y cómo va su firma.</summary>
 /// <param name="Situacion">Firmada, Pendiente, Rechazada u Otra.</param>
 /// <param name="DocumentoId">Registro cuyos PDF se pueden descargar; nulo si no hay documentos.</param>
 public sealed record SolicitudDeUsuarioDto(
@@ -18,8 +18,9 @@ public sealed record FirmasUsuarioDto(
     int Id, string Nombres, string Apellidos, string Email, string Perfil, IReadOnlyList<SolicitudDeUsuarioDto> Solicitudes);
 
 /// <summary>
-/// Solicitudes y firmas de un usuario del portal (solo administradores). Firmar, rechazar o anular no modifica la solicitud
-/// original: crea un registro hijo con <c>IdDependiente</c> = original. Aquí cada original y sus hijos forman una sola línea.
+/// Solicitudes creadas por un usuario del portal y sus firmas (el administrador ve las de cualquiera; cada usuario, las
+/// suyas). Firmar, rechazar o anular no modifica la solicitud original: crea un registro hijo con <c>IdDependiente</c> =
+/// original. Aquí cada original y sus hijos forman una sola línea.
 /// </summary>
 public class FirmasUsuarioManejador(IFabricaContextoBaseDatos fabricaContexto, DescargarDocumentoManejador descargarDocumento)
 {
@@ -29,7 +30,7 @@ public class FirmasUsuarioManejador(IFabricaContextoBaseDatos fabricaContexto, D
     private const string Otra = "Otra";
 
     private sealed record Registro(
-        Guid Id, Guid Grupo, string Email, string TipoCodigo, string Identificacion, string Entidad, string EstadoCodigo,
+        Guid Id, Guid Grupo, string Identificacion, string Entidad, string EstadoCodigo,
         string Estado, DateTime FechaIngreso, DateTime FechaVigencia, string MotivoRechazo);
 
     public async Task<FirmasUsuarioDto> ObtenerAsync(int usuarioId, CancellationToken cancellationToken)
@@ -38,24 +39,18 @@ public class FirmasUsuarioManejador(IFabricaContextoBaseDatos fabricaContexto, D
         var usuario = await db.UsuariosEntidad.AsNoTracking().Include(u => u.PermisoVisualizacion)
                           .FirstOrDefaultAsync(u => u.Id == usuarioId && !u.EsEliminado, cancellationToken)
                       ?? throw new NotFoundAppException("No se encontró el usuario.");
-        var email = usuario.Email.Trim().ToLower();
-
-        var grupos = await db.Solicitudes.AsNoTracking().DeFirmante(db, email)
+        var grupos = await db.Solicitudes.AsNoTracking().DeCreador(db, usuarioId)
             .Select(s => s.IdDependiente).Distinct().ToListAsync(cancellationToken);
         var filas = await db.Solicitudes.AsNoTracking().Where(s => grupos.Contains(s.IdDependiente))
             .Select(s => new Registro(
-                s.Id, s.IdDependiente, s.Email, s.Tipo.Codigo, s.Identificacion, s.Entidad.Descripcion, s.Estado.Codigo,
+                s.Id, s.IdDependiente, s.Identificacion, s.Entidad.Descripcion, s.Estado.Codigo,
                 s.Estado.Descripcion, s.FechaIngreso, s.FechaVigencia, s.MotivoRechazo))
             .ToListAsync(cancellationToken);
 
         var idsFilas = filas.Select(f => f.Id).ToList();
         var detalles = await db.SolicitudesDetalle.AsNoTracking()
-            .Where(d => d.SolicitudId != null && idsFilas.Contains(d.SolicitudId.Value) && d.Email.ToLower() == email)
-            .Select(d => new
-            {
-                d.Id, SolicitudId = d.SolicitudId.Value, d.Identificacion, EstadoCodigo = d.Estado.Codigo,
-                Estado = d.Estado.Descripcion, d.FechaIngreso, d.FechaVigencia, d.MotivoRechazo
-            })
+            .Where(d => d.SolicitudId != null && idsFilas.Contains(d.SolicitudId.Value))
+            .Select(d => new { d.Id, SolicitudId = d.SolicitudId.Value })
             .ToListAsync(cancellationToken);
 
         var idsDetalles = detalles.Select(d => d.Id).ToList();
@@ -70,21 +65,7 @@ public class FirmasUsuarioManejador(IFabricaContextoBaseDatos fabricaContexto, D
         var solicitudes = filas.GroupBy(f => f.Grupo).Select(grupo =>
         {
             var original = grupo.FirstOrDefault(f => f.Id == grupo.Key) ?? grupo.MinBy(f => f.FechaIngreso);
-            var suyos = detalles.Where(d => grupo.Any(f => f.Id == d.SolicitudId))
-                .Select(d => original with
-                {
-                    Id = d.Id, Identificacion = d.Identificacion ?? original.Identificacion, EstadoCodigo = d.EstadoCodigo,
-                    Estado = d.Estado, FechaIngreso = d.FechaIngreso, FechaVigencia = d.FechaVigencia,
-                    MotivoRechazo = d.MotivoRechazo
-                })
-                .ToList();
-
-            // En una solicitud maestra, o si no es el firmante principal, su firma está solo en sus detalles.
-            var esMaestra = original.TipoCodigo == CodigosCatalogo.Tipos.Maestra;
-            var esPrincipal = !esMaestra && string.Equals(original.Email?.Trim(), email, StringComparison.OrdinalIgnoreCase);
-            var candidatos = (esPrincipal ? grupo.Concat(suyos) : suyos).OrderByDescending(f => f.FechaIngreso).ToList();
-            if (candidatos.Count == 0)
-                candidatos = grupo.OrderByDescending(f => f.FechaIngreso).ToList();
+            var candidatos = grupo.OrderByDescending(f => f.FechaIngreso).ToList();
 
             var vigente = candidatos.FirstOrDefault(f => f.EstadoCodigo == CodigosCatalogo.Estados.Firmado)
                           ?? candidatos.FirstOrDefault(f => f.EstadoCodigo == CodigosCatalogo.Estados.Rechazado)
@@ -92,13 +73,13 @@ public class FirmasUsuarioManejador(IFabricaContextoBaseDatos fabricaContexto, D
                           ?? candidatos[0];
 
             var (situacion, estado) = Clasificar(vigente);
-            // Fuera de las maestras el documento es común: un firmante adicional ve el de la solicitud original.
-            var conSusDocumentos = candidatos.Prepend(vigente);
-            var documento = (esMaestra ? conSusDocumentos : conSusDocumentos.Append(original))
-                .FirstOrDefault(f => conDocumentos.Contains(f.Id));
+            // Los PDF más recientes primero; en las solicitudes maestras están en los detalles.
+            Guid? documento = candidatos.Prepend(vigente).Select(f => (Guid?)f.Id)
+                .Concat(detalles.Where(d => grupo.Any(f => f.Id == d.SolicitudId)).Select(d => (Guid?)d.Id))
+                .FirstOrDefault(id => conDocumentos.Contains(id!.Value));
 
             return new SolicitudDeUsuarioDto(
-                documento?.Id, vigente.Identificacion, vigente.Entidad, estado, situacion, original.FechaIngreso,
+                documento, vigente.Identificacion, vigente.Entidad, estado, situacion, original.FechaIngreso,
                 situacion == Firmada ? vigente.FechaIngreso : null,
                 situacion == Rechazada ? vigente.MotivoRechazo : null);
         });

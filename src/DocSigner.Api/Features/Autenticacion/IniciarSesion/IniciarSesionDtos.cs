@@ -1,3 +1,4 @@
+using DocSigner.Features.Gestion.Dominio;
 using FluentValidation;
 
 namespace DocSigner.Features.Autenticacion.IniciarSesion;
@@ -9,11 +10,21 @@ public class IniciarSesionSolicitudDto
     public string Contrasena { get; set; }
 }
 
-public sealed record UsuarioSesionDto(int Id, string Email, string Nombres, string Apellidos, string Rol);
+public sealed record UsuarioSesionDto(
+    int Id, string Email, string Nombres, string Apellidos, string Rol, bool DebeCambiarContrasena = false);
 
 public sealed record MenuSesionDto(string Descripcion, string Icono, string Ruta);
 
-public sealed record IniciarSesionRespuestaDto(string Token, DateTime ExpiraEn, UsuarioSesionDto Usuario);
+public sealed record IniciarSesionRespuestaDto(string Token, DateTime ExpiraEn, UsuarioSesionDto Usuario)
+{
+    /// <summary>Emite el token del usuario (requiere <c>PermisoVisualizacion</c> cargado).</summary>
+    public static IniciarSesionRespuestaDto Para(UsuarioEntidad usuario, JwtOpciones opciones)
+    {
+        var (token, expira) = Sesion.EmitirToken(usuario, opciones);
+        return new(token, expira, new UsuarioSesionDto(usuario.Id, usuario.Email, usuario.Nombres, usuario.Apellidos,
+            usuario.PermisoVisualizacion.Descripcion, usuario.DebeCambiarContrasena));
+    }
+}
 
 /// <summary>Al entrar solo se valida el formato: la política de contraseñas se aplica al crearlas.</summary>
 public class IniciarSesionValidador : AbstractValidator<IniciarSesionSolicitudDto>

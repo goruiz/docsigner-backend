@@ -160,15 +160,142 @@ public sealed class AutenticacionApiPruebas : IDisposable
         Assert.Equal(HttpStatusCode.Unauthorized, (await cliente.GetAsync("/api/docsigner/auth/perfil")).StatusCode);
     }
 
+    // ---------- Clave temporal ----------
+
+    private Task<HttpResponseMessage> CrearPorApiAsync(string email) => cliente.PostAsJsonAsync("/Gestion/UsuarioEntidad/Crear",
+        new { nombres = "Luis", apellidos = "Mora", email, permisoVisualizacionId = 2 });
+
+    private Task<HttpResponseMessage> CambiarAsync(string actual, string nueva) =>
+        cliente.PostAsJsonAsync("/api/docsigner/auth/cambiar-contrasena", new { contrasenaActual = actual, contrasenaNueva = nueva });
+
+    private void Autorizar(JsonElement sesion) => cliente.DefaultRequestHeaders.Authorization =
+        new AuthenticationHeaderValue("Bearer", sesion.GetProperty("token").GetString());
+
     [Fact]
-    public async Task NoSePuedeEliminarLaPropiaCuentaNiCrearUsuariosConClaveDebil()
+    public async Task UsuarioNuevo_RecibeClaveTemporalYSoloPuedeCambiarlaAntesDeUsarElPortal()
+    {
+        await CrearUsuarioAsync("admin@test.example");
+        await AutorizarAsync("admin@test.example");
+        Assert.Equal(HttpStatusCode.OK, (await CrearPorApiAsync("luis@test.example")).StatusCode);
+
+        var correo = await fabrica.Correo.EsperarAsync();
+        Assert.Equal("luis@test.example", correo.Destinatarios);
+        var temporal = CorreoFalso.ClaveTemporal(correo);
+
+        cliente.DefaultRequestHeaders.Authorization = null;
+        var entrada = await (await EntrarAsync("luis@test.example", temporal)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(entrada.GetProperty("usuario").GetProperty("debeCambiarContrasena").GetBoolean());
+        Autorizar(entrada);
+
+        // Es administrador, pero con la clave temporal no accede a nada.
+        foreach (var url in new[]
+                 {
+                     "/Gestion/Estado/Buscar", "/Gestion/UsuarioEntidad/GetById?id=1",
+                     "/api/docsigner/catalogo-credencial", "/api/docsigner/auth/menu"
+                 })
+            Assert.Equal(HttpStatusCode.Forbidden, (await cliente.GetAsync(url)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await CambiarAsync("Otra-Clave-9", "Propia-Clave-3")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await CambiarAsync(temporal, temporal)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await CambiarAsync(temporal, "debil")).StatusCode);
+
+        var cambio = await CambiarAsync(temporal, "Propia-Clave-3");
+        Assert.Equal(HttpStatusCode.OK, cambio.StatusCode);
+        var nueva = await cambio.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(nueva.GetProperty("usuario").GetProperty("debeCambiarContrasena").GetBoolean());
+
+        // El token anterior muere; el nuevo abre el portal.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await cliente.GetAsync("/Gestion/Estado/Buscar")).StatusCode);
+        Autorizar(nueva);
+        Assert.Equal(HttpStatusCode.OK, (await cliente.GetAsync("/Gestion/Estado/Buscar")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await EntrarAsync("luis@test.example", temporal)).StatusCode);
+    }
+
+    [Fact]
+    public async Task UsuarioNuevo_SiElCorreoFallaSeCreaYSeAvisa()
+    {
+        await CrearUsuarioAsync("admin@test.example");
+        await AutorizarAsync("admin@test.example");
+        fabrica.Correo.Falla = true;
+
+        var respuesta = await (await CrearPorApiAsync("luis@test.example")).Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.False(respuesta.GetProperty("datos").GetProperty("correoEnviado").GetBoolean());
+        await using var db = await fabrica.Fabrica.CrearDbContextDocSignerAsync();
+        Assert.Contains(db.UsuariosEntidad, u => u.Email == "luis@test.example");
+    }
+
+    // ---------- Olvidé mi contraseña ----------
+
+    private Task<HttpResponseMessage> OlvideAsync(string email) =>
+        cliente.PostAsJsonAsync("/api/docsigner/auth/olvide-contrasena", new { email });
+
+    private Task<HttpResponseMessage> RestablecerAsync(string token, string contrasenaNueva) =>
+        cliente.PostAsJsonAsync("/api/docsigner/auth/restablecer-contrasena", new { token, contrasenaNueva });
+
+    [Fact]
+    public async Task Olvide_ElEnlaceSirveUnaVezYDesbloqueaLaCuenta()
+    {
+        await CrearUsuarioAsync("admin@test.example");
+        for (var i = 0; i < 5; i++)
+            await EntrarAsync("admin@test.example", "incorrecta");
+
+        Assert.Equal(HttpStatusCode.OK, (await OlvideAsync("ADMIN@test.example")).StatusCode);
+        var token = CorreoFalso.TokenRestablecimiento(await fabrica.Correo.EsperarAsync());
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await RestablecerAsync(token, "debil")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await RestablecerAsync(token, "Propia-Clave-3")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await EntrarAsync("admin@test.example", "Propia-Clave-3")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await RestablecerAsync(token, "Otra-Clave-4")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Olvide_NoRevelaSiElCorreoExisteNiRepiteElEnvio()
+    {
+        await CrearUsuarioAsync("admin@test.example");
+        await CrearUsuarioAsync("inactivo@test.example", activo: false);
+
+        var respuestas = new HashSet<string>();
+        foreach (var email in new[] { "nadie@test.example", "inactivo@test.example", "admin@test.example", "admin@test.example" })
+        {
+            var respuesta = await OlvideAsync(email);
+            Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+            respuestas.Add(await respuesta.Content.ReadAsStringAsync());
+        }
+
+        Assert.Single(respuestas);
+        await fabrica.Correo.EsperarAsync();
+        await Task.Delay(200);
+        Assert.Single(fabrica.Correo.Enviados);
+    }
+
+    [Fact]
+    public async Task Olvide_UnEnlaceVencidoOInventadoNoSirve()
+    {
+        var usuario = await CrearUsuarioAsync("admin@test.example");
+        await OlvideAsync("admin@test.example");
+        var token = CorreoFalso.TokenRestablecimiento(await fabrica.Correo.EsperarAsync());
+
+        await using (var db = await fabrica.Fabrica.CrearDbContextDocSignerAsync())
+        {
+            var guardado = db.UsuariosEntidad.Single(u => u.Id == usuario.Id);
+            Assert.NotEqual(token, guardado.TokenRestablecimientoHash);
+            guardado.TokenRestablecimientoExpira = DateTime.UtcNow.AddMinutes(-1);
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await RestablecerAsync(token, "Propia-Clave-3")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await RestablecerAsync("inventado", "Propia-Clave-3")).StatusCode);
+    }
+
+    [Fact]
+    public async Task NoSePuedeEliminarLaPropiaCuentaNiPonerUnaClaveDebil()
     {
         var usuario = await CrearUsuarioAsync("admin@test.example");
         await AutorizarAsync("admin@test.example");
 
         Assert.Equal(HttpStatusCode.BadRequest, (await cliente.DeleteAsync($"/Gestion/UsuarioEntidad/Eliminar?id={usuario.Id}")).StatusCode);
-        var alta = await cliente.PostAsJsonAsync("/Gestion/UsuarioEntidad/Crear",
-            new { nombres = "Luis", apellidos = "Mora", email = "luis@test.example", contrasena = "debil", permisoVisualizacionId = 1 });
-        Assert.Equal(HttpStatusCode.BadRequest, alta.StatusCode);
+        var cambio = await cliente.PutAsJsonAsync("/Gestion/UsuarioEntidad/Actualizar", new { id = usuario.Id, contrasena = "debil" });
+        Assert.Equal(HttpStatusCode.BadRequest, cambio.StatusCode);
     }
 }
