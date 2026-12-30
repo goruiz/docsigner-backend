@@ -90,7 +90,7 @@ El test `ContratoGestionPruebas` valida que estas 25 rutas existen con su verbo 
 ## Menú por perfil
 
 `PerfilMenu` relaciona cada perfil (`PermisoVisualizacion`) con sus opciones de `Menu` (ver `MenusIniciales`). `GET /api/docsigner/auth/menu` devuelve
-las del usuario de la sesión. Usuario: Consulta de Solicitudes. Administrador: además Nueva solicitud, Administración de usuarios y Entidades. El portal no tiene pantalla de grupos.
+las del usuario de la sesión. Usuario: Consulta de Solicitudes y Firma masiva. Administrador: además Nueva solicitud, Administración de usuarios, Entidades y Certificados de la empresa. El portal no tiene pantalla de grupos.
 
 ## Consulta de solicitudes (`Solicitud/GetByFilters`)
 

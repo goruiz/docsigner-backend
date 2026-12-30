@@ -1392,7 +1392,7 @@ namespace DocSigner.Infrastructure.Persistence.Migrations
                             Id = new Guid("6d656e75-0000-0000-0000-000000000006"),
                             Acronimo = "TURNOS",
                             CreadoPor = new Guid("00000000-0000-0000-0000-000000000000"),
-                            Descripcion = "Firma por turnos",
+                            Descripcion = "Firma masiva",
                             EsEliminado = false,
                             FechaCreacion = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             Icono = "pi pi-sort-numeric-down",
@@ -1664,6 +1664,11 @@ namespace DocSigner.Infrastructure.Persistence.Migrations
                         {
                             PermisoVisualizacionId = 2,
                             MenuId = new Guid("6d656e75-0000-0000-0000-000000000005")
+                        },
+                        new
+                        {
+                            PermisoVisualizacionId = 1,
+                            MenuId = new Guid("6d656e75-0000-0000-0000-000000000006")
                         },
                         new
                         {

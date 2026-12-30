@@ -15,7 +15,7 @@ public static class MenusIniciales
         (2, "NUEVA", "Nueva solicitud", "pi pi-file-edit", "/nueva-solicitud-docsigner", [Administrador]),
         (3, "USUARIOS", "Administración de usuarios", "pi pi-users", "/gestion-usuarios", [Administrador]),
         (5, "ENTIDADES", "Entidades", "pi pi-building", "/gestion-entidades-docsigner", [Administrador]),
-        (6, "TURNOS", "Firma por turnos", "pi pi-sort-numeric-down", "/solicitudes-turnos-docsigner", [Administrador]),
+        (6, "TURNOS", "Firma masiva", "pi pi-sort-numeric-down", "/solicitudes-turnos-docsigner", [Usuario, Administrador]),
         (7, "CERTIFICADOS", "Certificados de la empresa", "pi pi-verified", "/gestion-certificados-docsigner", [Administrador])
     ];
 

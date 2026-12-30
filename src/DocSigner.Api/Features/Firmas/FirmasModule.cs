@@ -221,9 +221,6 @@ public static class FirmasModule
         grupoSolicitudDetalle.MapFirmarSolicitudDetallePuntoEntrada();
         grupoSolicitudDetalle.MapEnviarSolicitudDetallePuntoEntrada();
 
-        var grupoFirmaTurnos = api.MapGroup("/docsigner/firma-turnos").WithTags("DocSigner - Firma por turnos");
-        grupoFirmaTurnos.MapFirmaTurnosPuntoEntrada();
-
         var grupoFirmaPublica = api.MapGroup("/docsigner/firma-publica").WithTags("DocSigner - Firma publica");
         grupoFirmaPublica.MapFirmaPublicaPuntoEntrada();
 

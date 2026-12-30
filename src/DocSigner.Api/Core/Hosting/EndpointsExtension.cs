@@ -1,6 +1,7 @@
 using DocSigner.Features.Autenticacion;
 using DocSigner.Features.FirmaMasiva;
 using DocSigner.Features.Firmas;
+using DocSigner.Features.Firmas.Turnos;
 using DocSigner.Features.Gestion;
 using DocSigner.Features.Varios;
 
@@ -20,6 +21,9 @@ public static class EndpointsExtension
         api.MapFirmas();
         api.MapFirmaMasiva();
         api.MapVarios();
+
+        // Fuera de /api: también la usan los usuarios que no son administradores.
+        app.MapFirmaTurnos();
 
         app.MapAutenticacion();
 

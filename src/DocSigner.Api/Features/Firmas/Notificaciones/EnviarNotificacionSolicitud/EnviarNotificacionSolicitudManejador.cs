@@ -1,7 +1,9 @@
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using DocSigner.Features.Firmas.CatalogoCredenciales;
 using DocSigner.Features.Firmas.Notificaciones.Correo;
+using DocSigner.Core.Utilitarios;
 using DocSigner.Infrastructure.Persistence;
 
 namespace DocSigner.Features.Firmas.Notificaciones.EnviarNotificacionSolicitud;
@@ -12,12 +14,16 @@ namespace DocSigner.Features.Firmas.Notificaciones.EnviarNotificacionSolicitud;
 /// solamente el correo de firma exitosa al firmante incluye documentos adjuntos.
 /// EjecutarAsync registra los errores sin interrumpir el flujo que origina la notificacion.
 /// </summary>
-public class EnviarNotificacionSolicitudManejador(
+public partial class EnviarNotificacionSolicitudManejador(
     IFabricaContextoBaseDatos fabricaContexto,
     ICatalogoCredencialesQueryService catalogoCredencialesQueryService,
     IServicioCorreo servicioCorreo,
     ILogger<EnviarNotificacionSolicitudManejador> logger) : IEnvioNotificacionSolicitud
 {
+    /// <summary>La línea de la plantilla que muestra el código de la solicitud.</summary>
+    [GeneratedRegex(@"(<br\s*/?>\s*)?Referencia:\s*\[USUARIO\]", RegexOptions.IgnoreCase)]
+    private static partial Regex PatronReferencia();
+
     /// <summary>Intenta enviar la notificacion sin interrumpir el flujo que la origina.</summary>
     public async Task EjecutarAsync(EnviarNotificacionSolicitudSolicitudDto solicitud, CancellationToken cancellationToken = default)
     {
@@ -91,14 +97,18 @@ private async Task EnviarCorreoAsync(EnviarNotificacionSolicitudSolicitudDto sol
         .Replace("[NOMBRECLIENTE]", nombreNormalizado)
         .Replace("[ENTIDAD]", entidad.Descripcion);
 
-    var cuerpo = plantilla.PlantillaHtml
+    // Los correos de firma masiva no muestran el código de la solicitud.
+    var esMasiva = await EsFirmaMasivaAsync(dbContext, solicitud.SolicitudId, cancellationToken);
+    var html = esMasiva ? PatronReferencia().Replace(plantilla.PlantillaHtml, string.Empty) : plantilla.PlantillaHtml;
+
+    var cuerpo = html
         .Replace("[NOMBRECLIENTE]", nombreCompleto.ToUpperInvariant().Replace("...", string.Empty))
         .Replace("[ENTIDAD]", entidad.Descripcion)
         .Replace("[DETALLE]", contenido)
         .Replace("[LINK]", solicitud.UrlFirma)
         .Replace("[EMAIL]", destinatario)
         .Replace("[EMAILSOLICITANTE]", destinatario)
-        .Replace("[USUARIO]", solicitud.Codigo ?? string.Empty);
+        .Replace("[USUARIO]", esMasiva ? string.Empty : solicitud.Codigo ?? string.Empty);
 
     List<AdjuntoCorreo>? adjuntos = null;
     if (identificadorPlantilla == "PLANTILLACORREOELECTRONICOFIRMADO" && archivos is not null)
@@ -110,4 +120,9 @@ private async Task EnviarCorreoAsync(EnviarNotificacionSolicitudSolicitudDto sol
 
     await servicioCorreo.EnviarAsync(new MensajeCorreo(destinatario, asunto, cuerpo, adjuntos), cancellationToken);
 }
+
+/// <summary>El identificador puede ser el de la solicitud maestra, el de una hija suya o el de un firmante.</summary>
+private static async Task<bool> EsFirmaMasivaAsync(BddDocSignerContext db, Guid solicitudId, CancellationToken cancellationToken) =>
+    await db.Solicitudes.AnyAsync(s => s.Id == solicitudId && s.Tipo!.Codigo == CodigosCatalogo.Tipos.Maestra, cancellationToken)
+    || await db.SolicitudesDetalle.AnyAsync(d => d.Id == solicitudId && d.Solicitud!.Tipo!.Codigo == CodigosCatalogo.Tipos.Maestra, cancellationToken);
 }

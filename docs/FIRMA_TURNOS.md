@@ -1,6 +1,6 @@
 # Firma por turnos
 
-Varias personas (1 a 10) firman los mismos PDF (1 a 10) una después de otra. Equivale al «Envío de solicitudes masivas» del portal interno anterior.
+Varias personas (1 a 10) firman los mismos PDF (1 a 10) una después de otra. Equivale al «Envío de solicitudes masivas» del portal interno anterior. En el menú y en las pantallas aparece como «Firma masiva»; no confundir con el módulo `FirmaMasiva` (carga desde Excel).
 
 ## Recorrido
 
@@ -10,12 +10,21 @@ Varias personas (1 a 10) firman los mismos PDF (1 a 10) una después de otra. Eq
 4. Cuando firman todos se aplica el sello (si se pidió) y el documento final se envía a los firmantes, a quien lo envió y a los correos a notificar.
 5. Si alguien rechaza (motivo obligatorio), la cadena se detiene y se avisa a quien lo envió.
 
-## API (`/api/docsigner/firma-turnos`, solo administradores)
+## Quién ve qué
+
+- **Administrador:** tabla de usuarios → envíos de un usuario → detalle. De un envío ajeno puede ver el avance, reenviar el correo y descargar el documento final, pero no ve el enlace de firma.
+- **Usuario:** tabla de sus propios envíos → detalle. Puede crear envíos, sin la firma de la empresa.
+- «Empresa» y «usuario» son lo mismo: se agrupa por quien creó el envío.
+
+## API (`/api/docsigner/firma-turnos`, cualquier sesión)
 
 | Método | Ruta | Qué hace |
 |---|---|---|
-| POST | `/` `{ entidadId, codigo?, emailNotificantes?, certificadoAcronimo?, archivo[], firmantes[{identificacion,nombres,apellidos,email,celular}] }` | Crea todo el envío en una sola operación. El orden de `firmantes` es el orden de firma. `201 {id}` |
-| GET | `/?pagina=&tamanoPagina=` | Envíos creados por el usuario, con el estado de cada firmante |
+| POST | `/` `{ entidadId, codigo?, emailNotificantes?, certificadoAcronimo?, archivo[], firmantes[{identificacion,nombres,apellidos,email,celular}] }` | Crea todo el envío en una sola operación. El orden de `firmantes` es el orden de firma. `certificadoAcronimo` es solo para administradores. `201 {id}` |
+| GET | `/?usuarioId=&pagina=&tamanoPagina=` | Envíos de un usuario (por defecto, el de la sesión; otro, solo el administrador) |
+| GET | `/usuarios?pagina=&tamanoPagina=` | Usuarios con el resumen de sus envíos (solo administradores) |
+| GET | `/{id}` | Detalle con el estado de cada firmante |
+| GET | `/{id}/documentos` | PDF finales en Base64 |
 | POST | `/{id}/reenviar` | Reenvía el correo a quien tiene el turno o, si ya firmaron todos, completa el cierre |
 
 Estados del envío: `EnCurso`, `PorCerrar` (firmaron todos pero falló el sello o el cierre), `Completada`, `Rechazada`, `Anulada`, `Vencida`. De cada firmante: `EnEspera`, `EnTurno`, `Firmado`, `Rechazado`.
